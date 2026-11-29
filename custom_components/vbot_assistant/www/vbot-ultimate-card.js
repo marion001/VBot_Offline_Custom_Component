@@ -223,7 +223,7 @@
       if(this._tab==='eq')return this._equalizer();
       if(this._tab==='media'){
         const media=rows.filter(e=>domain(e.entity_id)==='media_player');
-        return media.map(e=>this._media(e)).join('')+this._quickControls()+(!media.length?this._mediaSettings():'')+this._playlistPanel()+this._ttsPanel()+this._mediaLibrary(media[0])+this._mediaExtras(rows);
+        return media.map(e=>this._media(e)).join('')+this._quickControls()+(!media.length?this._mediaSettings():'')+this._playlistPanel()+this._radioPanel()+this._ttsPanel()+this._mediaLibrary(media[0])+this._mediaExtras(rows);
       }
       if(this._tab==='status')return this._status(rows);
       return this._group('Điều khiển và tác vụ',rows.filter(e=>!['sensor','binary_sensor','event','update','media_player'].includes(domain(e.entity_id))&&!this._eqField(e)&&!e.unique_id?.includes('_multiroom_')));
@@ -367,19 +367,20 @@
       if(!host)return '<p class="empty">Chưa có Media Player để điều khiển Multiroom.</p>';
       const a=host.state.attributes,members=Array.isArray(a.group_members)?a.group_members:[];
       const selected=this._roomDrafts.get(this._selected)||members;
-      const canJoin=Boolean(Number(a.supported_features||0)&524288),busy=this._busy.has(host.player.entity_id);
+      const receiverOnly=a.multiroom_receiver_only===true;
+      const canJoin=Boolean(Number(a.supported_features||0)&524288)&&!receiverOnly,busy=this._busy.has(host.player.entity_id);
       const linked=a.multiroom_connected===true;
       const group=this._findEntity('select','_multiroom_group_selected');
-      return `<section><div class="section-title"><h3>Multiroom · ${esc(host.name)}</h3><span class="badge">${offline(host.state)?'Mất kết nối':linked?'Đang kết nối':'Phát tại loa'}</span></div>
-        <p class="hint">Loa đang điều khiển làm loa chủ khi ghép nhóm mới. Chọn các loa muốn phát cùng rồi nhấn áp dụng.</p>
+      return `<section><div class="section-title"><h3>Multiroom · ${esc(host.name)}</h3><span class="badge">${offline(host.state)?'Mất kết nối':linked?'Đang kết nối':receiverOnly?'Thiết bị nhận':'Phát tại loa'}</span></div>
+        <p class="hint">${receiverOnly?'Loa này chỉ làm Thiết bị nhận Multiroom (Receiver-only). Hãy chuyển sang loa VBot chính để tạo nhóm phát, hoặc nhấn Rời nhóm bên dưới khi đang nhận nhạc.':'Loa đang điều khiển làm loa chủ khi ghép nhóm mới. Chọn các loa muốn phát cùng rồi nhấn áp dụng.'}</p>
         ${a.multiroom_coordinator?`<p class="hint">Loa chủ hiện tại: ${esc(a.multiroom_coordinator)}</p>`:''}
         <div class="room-list">${players.map(p=>{
-          const own=p.id===host.id,disabled=offline(p.state)||busy||!canJoin;
+          const own=p.id===host.id,pRecv=p.state.attributes.multiroom_receiver_only===true,disabled=offline(p.state)||busy||!canJoin;
           const rawVolume=p.state.attributes.volume_level,volume=Number(rawVolume),valid=rawVolume!==null&&rawVolume!==undefined&&Number.isFinite(volume)&&volume>=0&&volume<=1;
-          return `<div class="room-speaker"><label class="room-choice"><input type="checkbox" data-room-member="${esc(p.player.entity_id)}" ${own||selected.includes(p.player.entity_id)?'checked':''} ${own||disabled?'disabled':''}><ha-icon icon="mdi:speaker"></ha-icon><span><strong>${esc(p.name)}</strong><small>${own?'Loa đang điều khiển':members.includes(p.player.entity_id)?'Trong nhóm hiện tại':'Chưa thuộc nhóm'} · ${offline(p.state)?'Mất kết nối':'Sẵn sàng'}</small></span></label><div class="range"><input aria-label="Âm lượng ${esc(p.name)}" type="range" min="0" max="100" step="1" data-room-volume="${esc(p.player.entity_id)}" value="${valid?Math.round(volume*100):0}" ${offline(p.state)||!valid||!(Number(p.state.attributes.supported_features||0)&4)||this._busy.has(p.player.entity_id)?'disabled':''}><output>${valid?Math.round(volume*100)+'%':'Chưa có âm lượng'}</output></div></div>`;
+          return `<div class="room-speaker"><label class="room-choice"><input type="checkbox" data-room-member="${esc(p.player.entity_id)}" ${own||selected.includes(p.player.entity_id)?'checked':''} ${own||disabled?'disabled':''}><ha-icon icon="mdi:speaker"></ha-icon><span><strong>${esc(p.name)}</strong><small>${own?(pRecv?'Thiết bị nhận đang xem':'Loa đang điều khiển'):members.includes(p.player.entity_id)?'Trong nhóm hiện tại':'Chưa thuộc nhóm'}${pRecv&&!own?' · Loa nhận':''} · ${offline(p.state)?'Mất kết nối':'Sẵn sàng'}</small></span></label><div class="range"><input aria-label="Âm lượng ${esc(p.name)}" type="range" min="0" max="100" step="1" data-room-volume="${esc(p.player.entity_id)}" value="${valid?Math.round(volume*100):0}" ${offline(p.state)||!valid||!(Number(p.state.attributes.supported_features||0)&4)||this._busy.has(p.player.entity_id)?'disabled':''}><output>${valid?Math.round(volume*100)+'%':'Chưa có âm lượng'}</output></div></div>`;
         }).join('')}</div>
-        <div class="room-actions"><button class="action-primary" data-room-action="join" ${!canJoin||offline(host.state)||busy?'disabled':''}>Áp dụng nhóm loa</button><button data-room-action="leave" ${!linked||offline(host.state)||busy?'disabled':''}>Rời nhóm / Phát về loa</button></div>
-        ${!canJoin?'<p class="hint">Media Player chưa hỗ trợ ghép nhóm. Cập nhật tích hợp VBot.</p>':''}
+        <div class="room-actions">${receiverOnly?'':`<button class="action-primary" data-room-action="join" ${!canJoin||offline(host.state)||busy?'disabled':''}>Áp dụng nhóm loa</button>`}<button data-room-action="leave" ${!linked||offline(host.state)||busy?'disabled':''}>Rời nhóm / Phát về loa</button></div>
+        ${!canJoin&&!receiverOnly?'<p class="hint">Media Player chưa hỗ trợ ghép nhóm. Cập nhật tích hợp VBot.</p>':''}
         ${group?`<section class="media-panel"><h3>Nhóm đã lưu trên loa</h3>${this._control(group)}</section>`:''}
         ${this._group('Điều khiển nhóm',this._rows().filter(e=>domain(e.entity_id)==='button'&&e.unique_id?.includes('_multiroom_')))}</section>`;
     }
@@ -407,18 +408,20 @@
       catch(error){if(generation===this._generation)this._error=error.message||'Không đổi được âm lượng';}
       finally{this._busy.delete(id);this._signature='';this._queue();}
     }
-    _eqField(e){return /_equalizer_(preset|bass_db|low_mid_db|mid_db|high_mid_db|treble_db|air_db|preamp_db|wet_percent)$/.test(e.unique_id||'');}
+    _eqField(e){return /_equalizer_(preset|bass_db|low_mid_db|mid_db|high_mid_db|treble_db|air_db|preamp_db|wet_percent|bass_boost|loudness)$/.test(e.unique_id||'')||/_switch_eq_active_state_switch$/.test(e.unique_id||'');}
     _group(title,rows){return `<section><h3>${esc(title)}</h3><div class="controls">${rows.length?rows.map(e=>this._control(e)).join(''):'<p class="empty">Loa này chưa cung cấp entity cho mục này.</p>'}</div></section>`;}
     _equalizer(){
       const preset=this._eq('preset');const active=preset?this._hass.states[preset.entity_id]?.attributes.eq_active:null;
+      const eqSwitch=this._findEntity('switch','_switch_eq_active_state_switch');
       const bandRows=EQ.map(([key])=>this._eq(key));
       return `<section><div class="section-title"><h3>Chế độ âm thanh - EQ</h3><span class="badge">${active===true?'EQ đang bật':active===false?'EQ đang tắt':'Chưa có trạng thái EQ'}</span></div>
+        ${eqSwitch?this._control(eqSwitch,'Bật / Tắt DSP Equalizer'):''}
         ${preset?this._control(preset):'<p class="empty">Chưa có preset EQ. Cập nhật VBot và tích hợp Home Assistant.</p>'}
         <div class="eq">${EQ.map(([key,freq,label],i)=>{
           const row=bandRows[i];if(!row)return `<div class="band"><strong>${freq}</strong><small>${label}</small><span class="muted">Chưa hỗ trợ</span></div>`;
           const s=this._hass.states[row.entity_id];return `<div class="band"><strong>${freq}</strong><small>${label}</small>${this._range(row,true)}<button class="value" data-more="${esc(row.entity_id)}" data-value="${esc(row.entity_id)}">${esc(s.state)} dB</button></div>`;
         }).join('')}</div>
-        ${['preamp_db','wet_percent'].map(key=>this._eq(key)).filter(Boolean).map(e=>this._control(e)).join('')}
+        ${['bass_boost','loudness','preamp_db','wet_percent'].map(key=>this._eq(key)).filter(Boolean).map(e=>this._control(e)).join('')}
         </section>`;
     }
     _range(row,vertical=false){
@@ -581,6 +584,14 @@
       const busy=this._composing.has('playlist:'+this._selected);
       return this._panelStart('playlist','Playlist','mdi:playlist-play')+`<div class="playlist-picker"><select data-playlist-choice aria-label="Chọn playlist để phát" ${this._disabled(select)||busy?'disabled':''}>${options.map(option=>`<option value="${esc(option)}" ${option===chosen?'selected':''}>${esc(option)}</option>`).join('')}</select><button data-play-playlist class="action-primary" ${!play||this._disabled(play)||this._disabled(select)||busy||!options.includes(chosen)?'disabled':''}><ha-icon icon="mdi:play"></ha-icon> ${busy?'Đang mở…':'Phát playlist'}</button></div>${!options.length?'<p class="hint">Chưa có playlist. Tạo playlist trên WebUI của loa rồi đồng bộ trạng thái.</p>':''}</div></details>`;
     }
+    _radioPanel(){
+      const select=this._findEntity('select','_radio_selected'),play=this._findEntity('button','_radio_play_selected');
+      if(!select)return '';
+      const state=this._hass.states[select.entity_id],options=Array.isArray(state.attributes.options)?state.attributes.options:[];
+      const draft=this._playlistDrafts.get('radio:'+this._selected),chosen=options.includes(draft)?draft:state.state;
+      const busy=this._composing.has('radio:'+this._selected);
+      return this._panelStart('radio','Đài Radio Trực Tuyến','mdi:radio')+`<div class="playlist-picker"><select data-radio-choice aria-label="Chọn đài Radio để phát" ${this._disabled(select)||busy?'disabled':''}>${options.map(option=>`<option value="${esc(option)}" ${option===chosen?'selected':''}>${esc(option)}</option>`).join('')}</select><button data-play-radio class="action-primary" ${!play||this._disabled(play)||this._disabled(select)||busy||!options.includes(chosen)?'disabled':''}><ha-icon icon="mdi:play"></ha-icon> ${busy?'Đang mở…':'Phát Radio'}</button></div></div></details>`;
+    }
     _ttsPanel(){
       const text=this._findEntity('text','_vbot_tts'),play=this._findEntity('button','_vbot_tts');
       if(!text||!play)return '';
@@ -591,12 +602,12 @@
     async _compose(kind){
       const key=kind+':'+this._selected;if(this._composing.has(key))return;
       const generation=this._generation;
-      const input=kind==='playlist'?this._findEntity('select','_playlist_selected'):this._findEntity('text','_vbot_tts');
-      const play=this._findEntity('button',kind==='playlist'?'_playlist_play_selected':'_vbot_tts');
+      const input=kind==='playlist'?this._findEntity('select','_playlist_selected'):kind==='radio'?this._findEntity('select','_radio_selected'):this._findEntity('text','_vbot_tts');
+      const play=this._findEntity('button',kind==='playlist'?'_playlist_play_selected':kind==='radio'?'_radio_play_selected':'_vbot_tts');
       if(!input||!play||this._disabled(input)||this._disabled(play))return;
       let value;
-      if(kind==='playlist'){
-        value=this.shadowRoot.querySelector('[data-playlist-choice]')?.value;
+      if(kind==='playlist'||kind==='radio'){
+        value=this.shadowRoot.querySelector(kind==='playlist'?'[data-playlist-choice]':'[data-radio-choice]')?.value;
         if(!this._hass.states[input.entity_id].attributes.options?.includes(value))return;
       }else{
         value=this.shadowRoot.querySelector('[data-tts-draft]')?.value.trim();
@@ -606,10 +617,13 @@
       }
       this._composing.add(key);this._queue();
       try{
-        const saved=await this._service(input.entity_id,kind==='playlist'?'select_option':'set_value',kind==='playlist'?{option:value}:{value});
+        const saved=await this._service(input.entity_id,(kind==='playlist'||kind==='radio')?'select_option':'set_value',(kind==='playlist'||kind==='radio')?{option:value}:{value});
         if(saved&&generation===this._generation){
           const played=await this._service(play.entity_id,'press');
-          if(played&&kind==='playlist'&&generation===this._generation)this._playlistDrafts.delete(this._selected);
+          if(played&&generation===this._generation){
+            if(kind==='playlist')this._playlistDrafts.delete(this._selected);
+            if(kind==='radio')this._playlistDrafts.delete('radio:'+this._selected);
+          }
         }
       }finally{this._composing.delete(key);this._signature='';this._queue();}
     }
@@ -688,6 +702,7 @@
       if(b.dataset.quick)this._service(b.dataset.quick,b.dataset.quickService);
       if(b.dataset.media)this._service(b.dataset.entity,b.dataset.media);
       if(b.hasAttribute('data-play-playlist'))this._compose('playlist');
+      if(b.hasAttribute('data-play-radio'))this._compose('radio');
       if(b.hasAttribute('data-send-tts'))this._compose('tts');
       if(b.dataset.volumeMute){
         const id=b.dataset.volumeMute;
@@ -733,6 +748,7 @@
         this._roomVolume(t.dataset.roomVolume,t.value);t.blur();return;
       }
       if(t.hasAttribute('data-playlist-choice')){this._playlistDrafts.set(this._selected,t.value);t.blur();this._queue();return;}
+      if(t.hasAttribute('data-radio-choice')){this._playlistDrafts.set('radio:'+this._selected,t.value);t.blur();this._queue();return;}
       if(t.hasAttribute('data-search-source')&&this._catalog){this._catalog.sourceId=t.value;return;}
       if(t.dataset.kind==='seek'){
         const state=this._hass.states[t.dataset.entity],duration=Number(state?.attributes.media_duration),position=Number(t.value);

@@ -111,7 +111,12 @@
             "multiroom_left": "Đã rời Multiroom",
             "media_started": "Media bắt đầu phát",
             "media_paused": "Media tạm dừng",
-            "media_stopped": "Media đã dừng"
+            "media_stopped": "Media đã dừng",
+            "button_short": "Nhấn 1 lần nút cứng đỉnh loa",
+            "button_double": "Nhấn đúp 2 lần nút cứng đỉnh loa",
+            "button_triple": "Nhấn 3 lần nút cứng đỉnh loa",
+            "button_long": "Nhấn giữ nút cứng đỉnh loa",
+            "alarm_triggered": "Báo thức trên loa kích hoạt"
         }
     }
 }

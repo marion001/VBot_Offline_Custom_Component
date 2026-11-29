@@ -6,6 +6,7 @@ Facebook: https://www.facebook.com/TWFyaW9uMDAx
 Mail: VBot.Assistant@gmail.com
 '''
 
+import json
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.components import conversation, persistent_notification
@@ -134,6 +135,47 @@ async def async_setup(hass: HomeAssistant, config: dict):
                 vol.Exclusive("text", "content"): cv.string,
             }),
         )
+
+    async def handle_alert(call):
+        device_ids = _resolve_tts_devices(hass, call.data)
+        if not device_ids:
+            raise ServiceValidationError("Hãy chọn ít nhất một thiết bị VBot")
+        payload = {
+            "type": str(call.data.get("type", "doorbell")).strip().lower(),
+            "message": str(call.data.get("message", "")).strip(),
+            "ringtone": str(call.data.get("ringtone", "")).strip(),
+            "volume": int(call.data.get("volume", 85)),
+            "repeat": int(call.data.get("repeat", 2)),
+            "led_mode": str(call.data.get("led_mode", "alert")).strip().lower(),
+        }
+        raw = json.dumps(payload, ensure_ascii=False)
+        for device_id in device_ids:
+            await mqtt.async_publish(
+                hass,
+                f"{device_id}/script/alert_control/set",
+                raw,
+                qos=1,
+                retain=False,
+            )
+
+    if not hass.services.has_service(DOMAIN, "alert"):
+        hass.services.async_register(
+            DOMAIN,
+            "alert",
+            handle_alert,
+            schema=vol.Schema({
+                vol.Optional(ATTR_DEVICE_ID): vol.Any(cv.string, [cv.string]),
+                vol.Optional(ATTR_ENTITY_ID): vol.Any(cv.entity_id, [cv.entity_id]),
+                vol.Optional("type", default="doorbell"): vol.In(
+                    ["doorbell", "security", "fire", "warning", "alarm", "chime"]
+                ),
+                vol.Optional("message", default=""): cv.string,
+                vol.Optional("ringtone", default=""): cv.string,
+                vol.Optional("volume", default=85): vol.All(vol.Coerce(int), vol.Range(min=10, max=100)),
+                vol.Optional("repeat", default=2): vol.All(vol.Coerce(int), vol.Range(min=1, max=10)),
+                vol.Optional("led_mode", default="alert"): cv.string,
+            }),
+        )
     return True
 
 
@@ -249,8 +291,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: config_entries.ConfigEnt
         raise
     agent_registered = False
     try:
-        if runtime.device_id and runtime.device_type == DEVICE_TYPE_HOST:
+        if runtime.device_id and runtime.device_type in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID):
             await async_setup_event_bridge(hass, entry)
+        if runtime.device_id and runtime.device_type == DEVICE_TYPE_HOST:
             agent = VBotConversationAgent(hass, entry, runtime)
             conversation.async_set_agent(hass, entry, agent)
             agent_registered = True

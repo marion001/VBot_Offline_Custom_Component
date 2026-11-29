@@ -270,27 +270,131 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             if item.get("payload") in supported_payloads
             or item.get("topic", "").endswith("/script/vbot_tts/set")
         ]
-        buttons_config.append({
-            "id": f"{device}_bluetooth_pairing",
-            "name": f"Mở Kết Nối Bluetooth ({device})",
-            "icon": "mdi:bluetooth-connect",
-            "topic": f"{device}/script/bluetooth_control/set",
-            "payload": "PAIRING",
-        })
-        buttons_config.append({
-            "id": f"{device}_bluetooth_disconnect",
-            "name": f"Ngắt Kết Nối Bluetooth ({device})",
-            "icon": "mdi:bluetooth-off",
-            "topic": f"{device}/script/bluetooth_control/set",
-            "payload": "DISCONNECT",
-        })
-        buttons_config.append({
-            "id": f"{device}_wakeup",
-            "name": f"WakeUp ({device})",
-            "icon": "mdi:microphone-message",
-            "topic": f"{device}/script/button_control/set",
-            "payload": "WAKEUP",
-        })
+        buttons_config.extend([
+            {
+                "id": f"{device}_playlist_play_selected",
+                "name": f"Phát PlayList Được Chọn ({device})",
+                "icon": "mdi:playlist-play",
+                "topic": f"{device}/script/playlist_control/set",
+                "selection_unique_id": f"{device.lower()}_playlist_selected",
+                "selection_key": "playlist_id",
+                "selection_action": "play",
+            },
+            {
+                "id": f"{device}_radio_play_selected",
+                "name": f"Phát Radio Được Chọn ({device})",
+                "icon": "mdi:radio",
+                "topic": f"{device}/script/radio_control/set",
+                "selection_unique_id": f"{device.lower()}_radio_selected",
+                "selection_key": "station_id",
+                "selection_action": "play",
+            },
+            {
+                "id": f"{device}_radio_stop",
+                "name": f"Dừng Radio ({device})",
+                "icon": "mdi:stop-circle-outline",
+                "topic": f"{device}/script/radio_control/set",
+                "payload": "STOP",
+            },
+            {
+                "id": f"{device}_bluetooth_play",
+                "name": f"Phát Bluetooth ({device})",
+                "icon": "mdi:play",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "PLAY",
+            },
+            {
+                "id": f"{device}_bluetooth_pause",
+                "name": f"Tạm Dừng Bluetooth ({device})",
+                "icon": "mdi:pause",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "PAUSE",
+            },
+            {
+                "id": f"{device}_bluetooth_next",
+                "name": f"Bài Tiếp Bluetooth ({device})",
+                "icon": "mdi:skip-forward",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "NEXT",
+            },
+            {
+                "id": f"{device}_bluetooth_prev",
+                "name": f"Bài Trước Bluetooth ({device})",
+                "icon": "mdi:skip-backward",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "PREV",
+            },
+            {
+                "id": f"{device}_bluetooth_pairing",
+                "name": f"Mở Kết Nối Bluetooth ({device})",
+                "icon": "mdi:bluetooth-connect",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "PAIRING",
+            },
+            {
+                "id": f"{device}_bluetooth_disconnect",
+                "name": f"Ngắt Kết Nối Bluetooth ({device})",
+                "icon": "mdi:bluetooth-off",
+                "topic": f"{device}/script/bluetooth_control/set",
+                "payload": "DISCONNECT",
+            },
+            {
+                "id": f"{device}_wakeup",
+                "name": f"WakeUp ({device})",
+                "icon": "mdi:microphone-message",
+                "topic": f"{device}/script/button_control/set",
+                "payload": "WAKEUP",
+            },
+            {
+                "id": f"{device}_announce_time",
+                "name": f"Đọc Giờ Hiện Tại ({device})",
+                "icon": "mdi:clock-outline",
+                "topic": f"{device}/script/button_control/set",
+                "payload": "ANNOUNCE_TIME",
+            },
+            {
+                "id": f"{device}_announce_lunar",
+                "name": f"Đọc Lịch Âm & Giờ Hoàng Đạo ({device})",
+                "icon": "mdi:calendar-star",
+                "topic": f"{device}/script/button_control/set",
+                "payload": "ANNOUNCE_LUNAR",
+            },
+            {
+                "id": f"{device}_doorbell_chime",
+                "name": f"Chuông Cửa ({device})",
+                "icon": "mdi:bell-ring",
+                "topic": f"{device}/script/alert_control/set",
+                "payload": "doorbell",
+            },
+            {
+                "id": f"{device}_multiroom_pause",
+                "name": f"Tạm Dừng Multiroom ({device})",
+                "icon": "mdi:pause",
+                "topic": f"{device}/script/multiroom_control/set",
+                "payload": '{"action":"pause"}',
+            },
+            {
+                "id": f"{device}_multiroom_resume",
+                "name": f"Tiếp Tục Multiroom ({device})",
+                "icon": "mdi:play",
+                "topic": f"{device}/script/multiroom_control/set",
+                "payload": '{"action":"resume"}',
+            },
+            {
+                "id": f"{device}_multiroom_stop",
+                "name": f"Rời Nhóm Multiroom ({device})",
+                "icon": "mdi:speaker-off",
+                "topic": f"{device}/script/multiroom_control/set",
+                "payload": '{"action":"stop"}',
+            },
+            {
+                "id": f"{device}_android_self_update",
+                "name": f"Tự Tải Cập Nhật APK ({device})",
+                "icon": "mdi:cloud-download-outline",
+                "topic": f"{device}/script/system_update/set",
+                "payload": "apk",
+            },
+        ])
     else:
         buttons_config.append({
             "id": f"{device}_bluetooth_disconnect",

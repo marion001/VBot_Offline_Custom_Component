@@ -13,7 +13,7 @@ from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.restore_state import RestoreEntity, RestoredExtraData
-from .const import DOMAIN, CONF_DEVICE_ID, CONF_DEVICE_TYPE, DEVICE_TYPE_HOST, DEVICE_TYPE_ESP32
+from .const import DOMAIN, CONF_DEVICE_ID, CONF_DEVICE_TYPE, DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32
 from .availability import MQTTAvailabilityMixin
 
 _LOGGER = logging.getLogger(__name__)
@@ -27,6 +27,59 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     device = runtime.device_id
     if not device:
         _LOGGER.error("Không tìm thấy Tên Client trong mục cấu hình")
+        return
+
+    if runtime.device_type == DEVICE_TYPE_ANDROID:
+        button_options = [
+            "default", "wakeup", "play_pause", "stop_audio", "next_track",
+            "prev_track", "toggle_mic", "bt_pairing", "play_playlist",
+            "play_radio", "announce_time", "announce_lunar", "toggle_idle_led", "ha_event",
+        ]
+        android_selects = [
+            {
+                "name": f"Nút Cứng Nhấn 1 Lần ({device})",
+                "state_topic": f"{device}/select/btn_short_action/state",
+                "command_topic": f"{device}/select/btn_short_action/set",
+                "options": button_options,
+                "icon": "mdi:gesture-tap",
+            },
+            {
+                "name": f"Nút Cứng Nhấn Đúp ({device})",
+                "state_topic": f"{device}/select/btn_double_action/state",
+                "command_topic": f"{device}/select/btn_double_action/set",
+                "options": button_options,
+                "icon": "mdi:gesture-double-tap",
+            },
+            {
+                "name": f"Nút Cứng Nhấn 3 Lần ({device})",
+                "state_topic": f"{device}/select/btn_triple_action/state",
+                "command_topic": f"{device}/select/btn_triple_action/set",
+                "options": button_options,
+                "icon": "mdi:gesture-tap-box",
+            },
+            {
+                "name": f"Nút Cứng Nhấn Giữ ({device})",
+                "state_topic": f"{device}/select/btn_long_action/state",
+                "command_topic": f"{device}/select/btn_long_action/set",
+                "options": button_options,
+                "icon": "mdi:gesture-tap-hold",
+            },
+        ]
+        mqtt_entities = [MQTTSelect(hass, device=device, **s) for s in android_selects]
+        internal_entities = [
+            VBotEqualizerSelect(hass, device),
+            VBotDynamicMQTTSelect(
+                hass, device, "PlayList Được Chọn", f"{device}/playlist/state",
+                "playlists", "current_id", "default_id", "mdi:playlist-music",
+                f"{device.lower()}_playlist_selected",
+            ),
+            VBotDynamicMQTTSelect(
+                hass, device, "Kênh Radio Được Chọn", f"{device}/radio/state",
+                "stations", "current_id", "default_id", "mdi:radio",
+                f"{device.lower()}_radio_selected",
+            ),
+        ]
+        async_add_entities(mqtt_entities + internal_entities, update_before_add=True)
         return
 
     selects = [

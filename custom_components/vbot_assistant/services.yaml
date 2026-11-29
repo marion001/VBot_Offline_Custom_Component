@@ -42,3 +42,64 @@ say:
       selector:
         text:
           multiline: true
+alert:
+  name: Chuông báo & Cảnh báo khẩn cấp trên VBot
+  description: Tạm dừng nhạc, chớp đèn LED, phát chuông cửa/còi báo động và đọc thông báo TTS ở mức âm lượng chỉ định rồi tự khôi phục trạng thái cũ.
+  target:
+    device:
+      integration: vbot_assistant
+    entity:
+      integration: vbot_assistant
+      domain: media_player
+  fields:
+    device_id:
+      name: MQTT Client ID cũ
+      required: false
+      example: VBot_Client_R1
+      selector:
+        text:
+    type:
+      name: Kiểu chuông cảnh báo
+      required: true
+      default: doorbell
+      selector:
+        select:
+          options: [doorbell, security, fire, warning, alarm, chime]
+    message:
+      name: Thông báo TTS đi kèm
+      required: false
+      example: Có khách bấm chuông ngoài cổng chính
+      selector:
+        text:
+          multiline: true
+    ringtone:
+      name: Nhạc chuông MP3 tùy chỉnh (Tên hoặc ID đã tải lên loa)
+      description: Để trống để dùng âm báo mặc định theo kiểu chuông, hoặc nhập tên/ID file .mp3 đã tải lên trên WebUI loa.
+      required: false
+      example: Chuông cửa nhà
+      selector:
+        text:
+    volume:
+      name: Âm lượng cảnh báo (%)
+      required: false
+      default: 85
+      selector:
+        number:
+          min: 10
+          max: 100
+          unit_of_measurement: "%"
+    repeat:
+      name: Số lần lặp chuông
+      required: false
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 10
+    led_mode:
+      name: Chế độ đèn LED cảnh báo
+      required: false
+      default: alert
+      selector:
+        select:
+          options: [alert, listen, think, off]

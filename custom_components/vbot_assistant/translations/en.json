@@ -111,7 +111,12 @@
             "multiroom_left": "Multiroom left",
             "media_started": "Media started",
             "media_paused": "Media paused",
-            "media_stopped": "Media stopped"
+            "media_stopped": "Media stopped",
+            "button_short": "Top button single press",
+            "button_double": "Top button double press",
+            "button_triple": "Top button triple press",
+            "button_long": "Top button long press",
+            "alarm_triggered": "Speaker alarm triggered"
         }
     }
 }

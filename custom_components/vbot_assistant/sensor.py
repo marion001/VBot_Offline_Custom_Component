@@ -108,6 +108,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             ("Trạng Thái mDNS", "mdns_status", "mdi:lan-connect"),
             ("Nguồn Phát Thực Tế", "playback_source", "mdi:audio-input-stereo-minijack"),
             ("Trạng Thái Kết Nối Bluetooth", "bluetooth_connection", "mdi:bluetooth-connect"),
+            ("Nhiệt Độ CPU", "cpu_temperature", "mdi:thermometer"),
+            ("RAM Hệ Thống", "memory_usage", "mdi:memory"),
+            ("Bộ Nhớ Trong", "storage_free", "mdi:harddisk"),
+            ("Hẹn Giờ Tắt Nhạc", "sleep_timer", "mdi:timer-music"),
+            ("Chế Độ Không Làm Phiền", "dnd_status", "mdi:weather-night"),
+            ("Trạng Thái DLNA", "dlna_status", "mdi:cast-audio"),
+            ("Trạng Thái Multiroom", "multiroom_status", "mdi:speaker-multiple"),
+            ("Thao Tác Nút Cứng Gần Nhất", "last_button_action", "mdi:gesture-tap-button"),
+            ("Lịch Âm Việt Nam", "lunar_date", "mdi:calendar-star"),
         ]
         sensors = [
             {
@@ -254,6 +263,10 @@ class MQTTSensor(MQTTAvailabilityMixin, SensorEntity):
             "/mqtt_client_name/state",
             "/mdns_status/state",
             "/started_at/state",
+            "/cpu_temperature/state",
+            "/memory_usage/state",
+            "/storage_free/state",
+            "/dlna_status/state",
         )
         if state_topic.endswith(diagnostic_suffixes):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC

@@ -14,10 +14,10 @@ from homeassistant.const import (
 )
 from homeassistant.helpers import device_registry as dr
 
-from .const import CONF_DEVICE_TYPE, DEVICE_TYPE_HOST, DOMAIN, get_main_registry_device
+from .const import CONF_DEVICE_TYPE, DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DOMAIN, get_main_registry_device
 from .events import EVENT_VBOT
 
-TRIGGER_TYPES = (
+HOST_TRIGGER_TYPES = (
     "wake_word",
     "stt_result",
     "command_received",
@@ -33,6 +33,16 @@ TRIGGER_TYPES = (
     "media_paused",
     "media_stopped",
 )
+
+ANDROID_TRIGGER_TYPES = (
+    "button_short",
+    "button_double",
+    "button_triple",
+    "button_long",
+    "alarm_triggered",
+)
+
+TRIGGER_TYPES = HOST_TRIGGER_TYPES + ANDROID_TRIGGER_TYPES
 
 TRIGGER_SCHEMA = DEVICE_TRIGGER_BASE_SCHEMA.extend({
     vol.Required(CONF_TYPE): vol.In(TRIGGER_TYPES),
@@ -52,12 +62,16 @@ async def async_get_triggers(hass, device_id: str) -> list[dict[str, Any]]:
     entries = {
         entry.entry_id: entry for entry in hass.config_entries.async_entries(DOMAIN)
     }
-    if not any(
-        entries[entry_id].data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_HOST)
-        == DEVICE_TYPE_HOST
-        for entry_id in device.config_entries
-        if entry_id in entries
-    ):
+    matched_types = []
+    for entry_id in device.config_entries:
+        if entry_id not in entries:
+            continue
+        dtype = entries[entry_id].data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_HOST)
+        if dtype == DEVICE_TYPE_HOST:
+            matched_types.extend(HOST_TRIGGER_TYPES)
+        elif dtype == DEVICE_TYPE_ANDROID:
+            matched_types.extend(ANDROID_TRIGGER_TYPES)
+    if not matched_types:
         return []
     return [
         {
@@ -66,7 +80,7 @@ async def async_get_triggers(hass, device_id: str) -> list[dict[str, Any]]:
             CONF_DOMAIN: DOMAIN,
             CONF_TYPE: trigger_type,
         }
-        for trigger_type in TRIGGER_TYPES
+        for trigger_type in dict.fromkeys(matched_types)
     ]
 
 

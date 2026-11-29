@@ -102,6 +102,10 @@ class VBotMediaPlayer(MQTTAvailabilityMixin, MediaPlayerEntity):
                 | MediaPlayerEntityFeature.BROWSE_MEDIA
                 | MediaPlayerEntityFeature.SEARCH_MEDIA
             )
+        elif not esp32_profile:
+            # Loa Android Client (Phicomm R1) hỗ trợ nhận Multiroom (Receiver-only):
+            # cho phép loa VBot chính chọn làm thành viên nhóm và hỗ trợ unjoin rời nhóm.
+            self._attr_supported_features |= MediaPlayerEntityFeature.GROUPING
         self._base_supported_features = self._attr_supported_features
         self._media_title = None
         self._media_url = None
@@ -235,6 +239,11 @@ class VBotMediaPlayer(MQTTAvailabilityMixin, MediaPlayerEntity):
                     await self.async_unjoin_player()
                 return
             raise ValueError("Không tìm thấy loa VBot hợp lệ để ghép nhóm")
+        if not self._is_host_device:
+            raise ValueError(
+                "Loa này chỉ làm thiết bị nhận Multiroom (Receiver-only). "
+                "Vui lòng chọn loa VBot chính làm loa chủ để tạo nhóm phát."
+            )
         # HA treats this entity as coordinator. Include it in the network
         # stream because local ALSA passthrough stops while capture is active.
         speaker_ids = list(dict.fromkeys([
@@ -256,14 +265,39 @@ class VBotMediaPlayer(MQTTAvailabilityMixin, MediaPlayerEntity):
         if self._multiroom.get("coordinator"):
             target_device = self._device
             payload = {"action": "stop"}
-        else:
-            target_device = self._coordinator_device()
-            if not target_device:
-                raise ValueError("Không xác định được coordinator Multiroom")
-            payload = {
-                "action": "remove_speakers",
-                "speaker_ids": [self._device.lower()],
-            }
+            await mqtt.async_publish(
+                self._hass,
+                f"{target_device}/script/multiroom_control/set",
+                json.dumps(payload), qos=1, retain=False,
+            )
+            return
+        target_device = self._coordinator_device()
+        if not self._is_host_device:
+            # Receiver-only (Phicomm R1) có thể tự gửi lệnh rời nhóm trực tiếp qua LAN TCP 9850
+            # tới loa chủ ngay cả khi loa chủ không cấu hình trong Home Assistant.
+            if target_device and target_device.lower() != self._device.lower():
+                await mqtt.async_publish(
+                    self._hass,
+                    f"{target_device}/script/multiroom_control/set",
+                    json.dumps({
+                        "action": "remove_speakers",
+                        "speaker_ids": [self._device.lower()],
+                    }),
+                    qos=1, retain=False,
+                )
+            await mqtt.async_publish(
+                self._hass,
+                f"{self._device}/script/multiroom_control/set",
+                json.dumps({"action": "stop"}),
+                qos=1, retain=False,
+            )
+            return
+        if not target_device:
+            raise ValueError("Không xác định được coordinator Multiroom")
+        payload = {
+            "action": "remove_speakers",
+            "speaker_ids": [self._device.lower()],
+        }
         await mqtt.async_publish(
             self._hass,
             f"{target_device}/script/multiroom_control/set",
@@ -727,6 +761,9 @@ class VBotMediaPlayer(MQTTAvailabilityMixin, MediaPlayerEntity):
             "multiroom_coordinator": self._multiroom.get("coordinator_name") or self._multiroom.get("coordinator_host"),
             "multiroom_has_media": bool(self._multiroom.get("has_media")),
             "multiroom_paused": bool(self._multiroom.get("paused")),
+            "multiroom_receiver_only": bool(
+                self._multiroom.get("receiver_only", not self._is_host_device)
+            ),
             "connected_device": getattr(self, "_connected_device", None),
         }
 
