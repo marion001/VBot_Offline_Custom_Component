@@ -2,8 +2,9 @@
 
 Custom component kết nối một hoặc nhiều loa VBot với Home Assistant qua MQTT và API.
 
-Phiên bản hiện tại: `1.17.0`.
+Phiên bản hiện tại: `1.18.0`.
 
+- Bản **1.18.0** bổ sung service **`vbot_assistant.alert`** (chuông báo & cảnh báo khẩn cấp kèm TTS/LED/nhạc chuông MP3 tùy chỉnh), thêm **Device Trigger** cho nút cứng đỉnh loa (`short`/`double`/`triple`/`long`) và báo thức (`alarm_triggered`), mở rộng thực thể điều khiển cùng Lovelace Card (`vbot-ultimate-card.js`), và sửa lỗi Config Flow trùng phiên khám phá Zeroconf (`already_in_progress`).
 - Bản **1.17.0** tích hợp nguồn phát **Spotify Connect** (`spotify`) vào `select` **Nguồn Phát Media / Chuyển nguồn phát đầu vào** và đồng bộ đầy đủ `media_player` qua MQTT (hiển thị tên bài hát, nghệ sĩ, album, ảnh bìa, thời lượng, vị trí phát, trạng thái `muted`, tua bài `Seek`, `Play/Resume`, `Pause`, `Stop`, `Next`, `Previous`).
 - Bản **1.16.1** bổ sung nút **Đồng Bộ `Home_Assistant.json`** (`button.{device}_hass_json_sync`) cho loa chủ VBot để làm mới danh sách thực thể ngay từ Home Assistant hoặc Automation.
 - Bản **1.16.0** đồng bộ Media Player với **DLNA Renderer** (metadata, ảnh bìa, tua bài, Next/Previous theo capability và chọn nguồn khi có phiên hoạt động).
@@ -54,7 +55,7 @@ Nếu quản lý tài nguyên Lovelace bằng YAML, thêm hoặc cập nhật tr
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /vbot_assistant/vbot-ultimate-card.js?v=1.17.0
+    - url: /vbot_assistant/vbot-ultimate-card.js?v=1.18.0
       type: module
 ```
 

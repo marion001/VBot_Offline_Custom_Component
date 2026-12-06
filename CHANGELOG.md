@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0 — 06-12-2026
+
+- Bổ sung service **`vbot_assistant.alert`** (Chuông báo & Cảnh báo khẩn cấp): tạm dừng nhạc, chớp đèn LED, phát chuông (`doorbell`, `security`, `fire`, `warning`, `alarm`, `chime`) hoặc nhạc chuông MP3 tùy chỉnh, đọc thông báo TTS ở mức âm lượng chỉ định rồi tự khôi phục trạng thái cũ.
+- Bổ sung **Device Trigger** cho sự kiện nút cứng đỉnh loa (`button_short`, `button_double`, `button_triple`, `button_long`) và báo thức kích hoạt (`alarm_triggered`), mở rộng các thực thể `switch`, `button`, `select`, `number`, `sensor`, `media_player` và cập nhật Lovelace Card (`vbot-ultimate-card.js`).
+- Sửa lỗi **Config Flow** (`config_flow.py`): tự động hủy phiên khám phá Zeroconf trùng `unique_id` đang chờ (`raise_on_progress=False`) khi người dùng thêm/cấu hình loa thủ công để không gặp lỗi `already_in_progress`.
+
 ## 1.17.0 — 26-11-2026
 
 - Bổ sung nguồn **Spotify Connect** (`spotify`) vào `select.{device}_media_source_select` (**Nguồn Phát Media / Chuyển nguồn phát đầu vào**) để chọn và khôi phục phiên Spotify Connect qua MQTT.
