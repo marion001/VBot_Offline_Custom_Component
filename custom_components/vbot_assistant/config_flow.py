@@ -200,8 +200,14 @@ class VBotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if validation_error:
                     errors["base"] = validation_error
             if not errors:
-                await self.async_set_unique_id(_canonical_device_id(self.device_id))
+                uid = _canonical_device_id(self.device_id)
+                await self.async_set_unique_id(uid, raise_on_progress=False)
                 self._abort_if_unique_id_configured()
+                for progress in self._async_in_progress():
+                    if progress.get("flow_id") != self.flow_id and (
+                        progress.get("context", {}).get("unique_id") == uid
+                    ):
+                        self.hass.config_entries.flow.async_abort(progress["flow_id"])
             if not errors:
                 persistent_notification.async_dismiss(self.hass, notification_id=f"vbot_discovered_{self.device_id}",)
                 return self.async_create_entry(
