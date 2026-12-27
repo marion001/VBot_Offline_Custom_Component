@@ -127,7 +127,7 @@ async def async_check_device_updates(hass, device_id, *, entry_id=None, notify_w
         notify_when_current=notify_when_current,
     )
     from .update import async_refresh_vbot_updates
-    await async_refresh_vbot_updates(hass, device_id)
+    await async_refresh_vbot_updates(hass, device_id, valid_results)
     return updates
 
 
@@ -142,27 +142,24 @@ async def _async_notify_update_result(
             )
         return
     if updates:
-        lines = [f"Phát hiện {len(updates)} thành phần có metadata khác cho **{device_id}**:"]
+        title = f"Cập nhật chương trình VBot ({device_id})"
+        lines = []
         for item in updates:
-            description = item["description"]
-            remote = item["remote"]
-            local = item.get('local', {})
-            lines.append(
-                f"- **{description.name}**: đang cài {local.get('version', 'N/A')} "
-                f"({local.get('releaseDate', 'N/A')}); trên GitHub {remote.get('version', 'N/A')} "
-                f"({remote.get('releaseDate', 'N/A')})"
-            )
-        host = vbot_host_from_url(api_url)
-        if host:
-            lines.append(f"\nKiểm tra thiết bị: {VBotApiClient(None, api_url).webui_base_url}")
-        title = f"Có bản VBot khác ({device_id})"
+            label = "VBot" if item["description"].key == "program" else "WebUI"
+            local, remote = item["local"], item["remote"]
+            lines.append(f"**{label}** {local.get('version', '—')} → {remote.get('version', '—')} ({remote.get('releaseDate', '—')})")
+        if not checks_ok:
+            lines.append("Chưa kiểm tra được tất cả thành phần.")
+        if vbot_host_from_url(api_url):
+            root = VBotApiClient(None, api_url).webui_base_url.rstrip("/")
+            lines.append(f"[Mở trang cập nhật]({root}/Update.php)")
         message = "\n".join(lines)
     elif checks_ok:
-        title = f"VBot đang dùng metadata mới nhất ({device_id})"
-        message = "Không phát hiện metadata chương trình hoặc WebUI khác."
+        title = f"Chương trình VBot đã được cập nhật ({device_id})"
+        message = "Chương trình và WebUI đều khớp với bản trên GitHub."
     else:
         title = f"Không kiểm tra được cập nhật VBot ({device_id})"
-        message = "Không đọc được đầy đủ metadata local hoặc metadata trên GitHub."
+        message = "Chưa đọc được đầy đủ thông tin phiên bản trên loa hoặc GitHub."
     await hass.services.async_call(
         "persistent_notification", "create",
         {"title": title, "message": message, "notification_id": notification_id},

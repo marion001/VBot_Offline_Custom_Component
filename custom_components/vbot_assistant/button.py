@@ -169,17 +169,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         },
         {
             "id": f"{device}_update_vbot_program",
-            "name": f"Cập Nhật Chương Trình VBot ({device})",
+            "name": f"Cập nhật chương trình VBot ({device})",
             "icon": "mdi:application-import",
             "topic": f"{device}/script/system_update/set",
-            "payload": "program"
-        },
-        {
-            "id": f"{device}_update_vbot_interface",
-            "name": f"Cập Nhật Giao Diện VBot ({device})",
-            "icon": "mdi:web-sync",
-            "topic": f"{device}/script/system_update/set",
-            "payload": "interface"
+            "payload": "both"
         },
         {
             "id": f"{device}_check_updates",
@@ -422,6 +415,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
                 "selection_key": "group_id",
                 "selection_action": "start",
             },
+            {"id": f"{device}_television_pause", "name": f"Tạm dừng TV mặc định ({device})", "icon": "mdi:pause-circle-outline", "topic": f"{device}/script/television/set", "payload": '{"action":"control","command":"pause"}'},
+            {"id": f"{device}_television_play", "name": f"Phát tiếp TV mặc định ({device})", "icon": "mdi:play-circle-outline", "topic": f"{device}/script/television/set", "payload": '{"action":"control","command":"play"}'},
             {"id": f"{device}_multiroom_pause", "name": f"Tạm Dừng Multiroom ({device})", "icon": "mdi:pause", "topic": f"{device}/script/multiroom_control/set", "payload": '{"action":"pause"}'},
             {"id": f"{device}_multiroom_resume", "name": f"Tiếp Tục Multiroom ({device})", "icon": "mdi:play", "topic": f"{device}/script/multiroom_control/set", "payload": '{"action":"resume"}'},
             {"id": f"{device}_multiroom_stop", "name": f"Ngắt Kết Nối Multiroom ({device})", "icon": "mdi:speaker-off", "topic": f"{device}/script/multiroom_control/set", "payload": '{"action":"stop"}'},

@@ -231,6 +231,9 @@ class VBotAvailabilityCoordinator:
             self._subscription_ready = False
             set_vbot_device_online(self.hass, self.device, False)
             return
+        # Older HA versions do not notify subscribe_done after reconnect.
+        if not callable(getattr(mqtt, "async_on_subscribe_done", None)):
+            self._subscription_ready = True
         if self._subscription_ready:
             self.hass.async_create_task(self._async_request_state_sync())
 
@@ -241,6 +244,7 @@ class VBotAvailabilityCoordinator:
             was_online = is_vbot_device_online(self.hass, self.device)
             set_vbot_device_online(self.hass, self.device, state)
             if state and not was_online:
+                self.hass.async_create_task(self._async_request_state_sync())
                 for listener in tuple(self._online_listeners):
                     listener()
 

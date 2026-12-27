@@ -18,6 +18,7 @@ from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .availability import MQTTAvailabilityMixin, is_vbot_device_online
@@ -88,9 +89,14 @@ async def _async_get_local_release(hass, runtime, description):
     return release
 
 
-async def async_refresh_vbot_updates(hass: HomeAssistant, device: str) -> None:
+async def async_refresh_vbot_updates(hass: HomeAssistant, device: str, rows=None) -> None:
     """Force all native update entities for one VBot to refresh."""
     domain_data = hass.data.setdefault(DOMAIN, {})
+    if rows is not None:
+        for entity in tuple(domain_data.get(_UPDATE_ENTITIES, {}).get(device, ())):
+            entity.apply_releases(rows)
+            entity.async_write_ha_state()
+        return
     store = domain_data.get(_METADATA_STORE)
     if store is not None:
         store.clear_cache()
@@ -119,7 +125,7 @@ class VBotUpdateDescription:
 UPDATE_DESCRIPTIONS = (
     VBotUpdateDescription(
         key="program",
-        name="Cập Nhật Chương Trình VBot",
+        name="Cập nhật chương trình VBot",
         icon="mdi:application-import",
         installed_topic_suffix="vbot_program_version",
         installed_release_date_topic_suffix="vbot_program_releaseDate",
@@ -127,7 +133,7 @@ UPDATE_DESCRIPTIONS = (
     ),
     VBotUpdateDescription(
         key="interface",
-        name="Cập Nhật Giao Diện VBot",
+        name="WebUI",
         icon="mdi:web-sync",
         installed_topic_suffix="vbot_interface_version",
         installed_release_date_topic_suffix="vbot_interface_releaseDate",
@@ -144,18 +150,18 @@ async def async_setup_entry(
     """Set up update entities for one host entry."""
     runtime = entry.runtime_data
     store = get_update_metadata_store(hass)
+    # Preserve the program entity ID and retire only this entry's old UI controls.
+    registry = er.async_get(hass)
+    device = runtime.device_id
+    for domain, uid in (("update", f"{device.lower()}_interface_update"),
+                        ("button", f"{device}_update_vbot_interface")):
+        old = registry.async_get_entity_id(domain, DOMAIN, uid)
+        record = registry.async_get(old) if old else None
+        if record and record.config_entry_id == entry.entry_id:
+            registry.async_remove(old)
     async_add_entities(
-        [
-            VBotUpdateEntity(
-                hass,
-                store,
-                runtime.device_id,
-                description,
-                runtime.availability_coordinator,
-                runtime,
-            )
-            for description in UPDATE_DESCRIPTIONS
-        ],
+        [VBotUpdateEntity(hass, store, device, UPDATE_DESCRIPTIONS[0],
+                          runtime.availability_coordinator, runtime)],
         update_before_add=True,
     )
 
@@ -206,7 +212,7 @@ class VBotUpdateMetadataStore:
 
 
 class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
-    """Represent an installable VBot program or interface update."""
+    """Represent one update covering both VBot components."""
 
     _attr_supported_features = (
         UpdateEntityFeature.INSTALL | UpdateEntityFeature.RELEASE_NOTES
@@ -236,8 +242,8 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
         self._attr_available = False
         self._attr_installed_version = None
         self._attr_latest_version = None
-        self._installed_version_number = None
-        self._installed_release_date = None
+        self._local = {item.key: {} for item in UPDATE_DESCRIPTIONS}
+        self._remote = {}
         self._attr_release_summary = None
         self._release_notes = None
         self._update_status = None
@@ -251,20 +257,18 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
         ).setdefault(self._device, weakref.WeakSet())
         entities.add(self)
         self.async_on_remove(lambda: entities.discard(self))
-        unsubscribe = await mqtt.async_subscribe(
-            self._hass,
-            f"{self._device}/sensor/{self._description.installed_topic_suffix}/state",
-            self._handle_installed_version,
-            qos=1,
-        )
-        self.async_on_remove(unsubscribe)
-        unsubscribe_release_date = await mqtt.async_subscribe(
-            self._hass,
-            f"{self._device}/sensor/{self._description.installed_release_date_topic_suffix}/state",
-            self._handle_installed_release_date,
-            qos=1,
-        )
-        self.async_on_remove(unsubscribe_release_date)
+        for item in UPDATE_DESCRIPTIONS:
+            for suffix, field in ((item.installed_topic_suffix, "version"),
+                                  (item.installed_release_date_topic_suffix, "releaseDate")):
+                @callback
+                def receive(message, key=item.key, name=field):
+                    self._local[key][name] = str(message.payload).strip()
+                    self._refresh_installed_version()
+                    self.async_write_ha_state()
+                    self._schedule_local_release_refresh()
+                self.async_on_remove(await mqtt.async_subscribe(
+                    self._hass, f"{self._device}/sensor/{suffix}/state", receive, qos=1
+                ))
         self.async_on_remove(
             self._coordinator.async_add_update_listener(
                 self._handle_update_status
@@ -275,10 +279,14 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
     def _handle_update_status(self, payload) -> None:
         """Expose backend OTA lifecycle and completion state."""
         target = str(payload.get("target") or "").strip()
-        if target and target != self._description.key:
+        if target and target not in {"program", "interface", "both", "webui"}:
             return
         self._update_status = payload
-        self._attr_in_progress = bool(payload.get("running"))
+        progress = payload.get('progress', payload.get('percent'))
+        running = payload.get('running') in (True,1,'true','1')
+        self._attr_in_progress = running
+        if running and type(progress) in (int,float) and 0 < progress <= 100:
+            self._attr_in_progress = int(progress) or True
         self.async_write_ha_state()
         if not self._attr_in_progress and str(payload.get("status") or "").lower() in {
             "success", "completed", "complete", "updated",
@@ -291,6 +299,8 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
         if not self._update_status:
             return None
         return {
+            "update_stage": self._update_status.get("stage"),
+            "update_rollback": self._update_status.get("rollback"),
             "update_status": self._update_status.get("status"),
             "update_message": self._update_status.get("message"),
             "update_started_at": self._update_status.get("started_at"),
@@ -298,11 +308,47 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
         }
 
     def _refresh_installed_version(self) -> None:
-        """Expose local release date and version as one HA update value."""
-        self._attr_installed_version = _format_release_version(
-            self._installed_release_date,
-            self._installed_version_number,
-        )
+        # Compare only pairs with known local and remote data. WebUI-only
+        # changes must also activate the single native update entity.
+        from .update_service import _is_remote_release_different
+        installed, latest = [], []
+        for item in UPDATE_DESCRIPTIONS:
+            local = self._local[item.key]
+            remote = self._remote.get(item.key, {})
+            lv, rv = local.get("version"), remote.get("version")
+            ld = local.get("releaseDate") or local.get("release_date")
+            rd = remote.get("releaseDate") or remote.get("release_date")
+            if not lv or not rv:
+                continue
+            current = _format_release_version(ld, lv)
+            installed.append(current)
+            latest.append(_format_release_version(rd, rv) if
+                          _is_remote_release_different(ld, rd, lv, rv) else current)
+        def display(parts):
+            if not parts:
+                return None
+            if len(set(parts)) == 1:
+                return parts[0]
+            return f"VBot {parts[0]} · WebUI {parts[1]}"
+        self._attr_installed_version = display(installed)
+        self._attr_latest_version = display(latest)
+
+    def apply_releases(self, rows):
+        for row in rows:
+            key = row["description"].key
+            if row.get("local"):
+                self._local[key] = row["local"].copy()
+            if row.get("remote"):
+                self._remote[key] = row["remote"]
+        self._refresh_installed_version()
+        notes = []
+        for item in UPDATE_DESCRIPTIONS:
+            release = self._remote.get(item.key, {})
+            if release.get("description"):
+                label = "VBot" if item.key == "program" else "WebUI"
+                notes.append(f"**{label}** {release['description']}")
+        self._release_notes = "\n\n".join(notes) or None
+        self._attr_release_summary = " · ".join(notes)[:255] or None
 
     def _schedule_local_release_refresh(self) -> None:
         """Replace retained MQTT metadata with the current Version.json values."""
@@ -336,69 +382,16 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
                 self._local_refresh_pending = False
         await super().async_will_remove_from_hass()
 
-    @callback
-    def _handle_installed_version(self, message) -> None:
-        version = str(message.payload).strip()
-        self._installed_version_number = version or None
-        self._refresh_installed_version()
-        self.async_write_ha_state()
-        self._schedule_local_release_refresh()
-
-    @callback
-    def _handle_installed_release_date(self, message) -> None:
-        release_date = str(message.payload).strip()
-        self._installed_release_date = release_date or None
-        self._refresh_installed_version()
-        self.async_write_ha_state()
-        self._schedule_local_release_refresh()
-
     async def async_update(self) -> None:
-        """Fetch the latest release metadata without doing I/O in properties."""
         if not is_vbot_device_online(self._hass, self._device):
-            _LOGGER.debug(
-                "Bỏ qua kiểm tra cập nhật %s cho %s vì thiết bị offline",
-                self._description.key,
-                self._device,
-            )
             return
-        try:
-            local_result, release_result = await asyncio.gather(
-                _async_get_local_release(self._hass, self._runtime, self._description),
-                self._store.async_get(self._description),
-                return_exceptions=True,
-            )
-            if isinstance(local_result, dict):
-                self._installed_version_number = str(local_result.get("version") or "").strip() or None
-                self._installed_release_date = str(
-                    local_result.get("releaseDate") or local_result.get("release_date") or ""
-                ).strip() or None
-                self._refresh_installed_version()
-            elif isinstance(local_result, Exception):
-                _LOGGER.warning(
-                    "Không thể đọc phiên bản cài đặt %s cho %s: %s",
-                    self._description.key, self._device, local_result,
-                )
-            if isinstance(release_result, Exception):
-                raise release_result
-            release = release_result
-            latest_version = str(release.get("version") or "").strip()
-            description = str(release.get("description") or "").strip()
-            release_date = str(release.get("releaseDate") or "").strip()
-            self._attr_latest_version = _format_release_version(
-                release_date,
-                latest_version,
-            )
-            self._attr_release_summary = description[:255] or None
-            self._release_notes = "\n\n".join(
-                part for part in (description, f"Ngày phát hành: {release_date}" if release_date else "") if part
-            ) or None
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError, json.JSONDecodeError) as error:
-            _LOGGER.warning(
-                "Không thể kiểm tra cập nhật %s cho %s: %s",
-                self._description.key,
-                self._device,
-                error,
-            )
+        async def fetch(item):
+            local, remote = await asyncio.gather(
+                _async_get_local_release(self._hass, self._runtime, item),
+                self._store.async_get(item), return_exceptions=True)
+            return {"description": item, "local": local if isinstance(local, dict) else None,
+                    "remote": remote if isinstance(remote, dict) else None}
+        self.apply_releases(await asyncio.gather(*(fetch(item) for item in UPDATE_DESCRIPTIONS)))
 
     def version_is_newer(
         self,
@@ -424,8 +417,8 @@ class VBotUpdateEntity(MQTTAvailabilityMixin, UpdateEntity):
             self._hass,
             f"{self._device}/script/system_update/set",
             json.dumps({
-                "target": self._description.key,
-                "backup_before_update": bool(backup),
+                "target": "both",
+                **({"backup_before_update": True} if backup else {}),
             }),
             qos=1,
             retain=False,

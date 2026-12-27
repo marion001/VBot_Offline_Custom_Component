@@ -1,4 +1,12 @@
+## 1.19.0
+
+Cập nhật chương trình VBot hiển thị phần trăm khi thiết bị gửi tiến trình, giai đoạn và trạng thái khôi phục nếu có. Cảm biến MQTT bổ sung cho máy chủ gồm nhiệt độ CPU, RAM, thời gian chạy, bộ thu mic, kết nối USB, phiên bản và số lần ngắt One Hub. Với VBot cũ, cảm biến chưa có dữ liệu có thể hiện unknown. Không cần đổi ID thiết bị.
+
 # Changelog
+
+## 1.18.1 — 27-12-2026
+
+- Mỗi loa có một thực thể cập nhật và một nút cài chung cho VBot và WebUI. Giữ ID chương trình. Chuyển tự động hóa dùng ID cập nhật giao diện cũ sang ID chương trình.
 
 ## 1.18.0 — 06-12-2026
 

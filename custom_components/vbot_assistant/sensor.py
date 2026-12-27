@@ -132,6 +132,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         ]
     else:
         host_sensor_specs = [
+            ("One Hub USB", "hub_usb", "mdi:usb"),
+            ("Firmware One Hub", "hub_firmware", "mdi:chip"),
+            ("Số lần ngắt USB", "hub_disconnects", "mdi:counter"),
+            ("Thời gian chạy (phút)", "uptime_minutes", "mdi:timer"),
+            ("Bộ thu mic", "mic_source", "mdi:microphone"),
+            ("Nhiệt độ CPU (°C)", "cpu_temperature", "mdi:thermometer"),
+            ("RAM đã dùng (%)", "memory_usage", "mdi:memory"),
             # Trạng thái chung của loa chủ
             ("Trạng Thái Kết Nối MQTT", "mqtt_connection", "mdi:access-point-network"),
             ("Trạng Thái Loa", "speaker_status", "mdi:speaker-message"),

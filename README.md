@@ -2,7 +2,9 @@
 
 Custom component kết nối một hoặc nhiều loa VBot với Home Assistant qua MQTT và API.
 
-Phiên bản hiện tại: `1.18.0`.
+Phiên bản hiện tại: `1.19.0`.
+
+- Bản **1.18.1** gộp cập nhật chương trình và WebUI vào một thực thể và một nút cho mỗi loa. Nếu tự động hóa đang dùng ID cập nhật giao diện cũ, hãy chuyển sang ID cập nhật chương trình.
 
 - Bản **1.18.0** bổ sung service **`vbot_assistant.alert`** (chuông báo & cảnh báo khẩn cấp kèm TTS/LED/nhạc chuông MP3 tùy chỉnh), thêm **Device Trigger** cho nút cứng đỉnh loa (`short`/`double`/`triple`/`long`) và báo thức (`alarm_triggered`), mở rộng thực thể điều khiển cùng Lovelace Card (`vbot-ultimate-card.js`), và sửa lỗi Config Flow trùng phiên khám phá Zeroconf (`already_in_progress`).
 - Bản **1.17.0** tích hợp nguồn phát **Spotify Connect** (`spotify`) vào `select` **Nguồn Phát Media / Chuyển nguồn phát đầu vào** và đồng bộ đầy đủ `media_player` qua MQTT (hiển thị tên bài hát, nghệ sĩ, album, ảnh bìa, thời lượng, vị trí phát, trạng thái `muted`, tua bài `Seek`, `Play/Resume`, `Pause`, `Stop`, `Next`, `Previous`).
@@ -69,7 +71,7 @@ Tab Điều khiển và Trạng thái có vùng cuộn riêng bằng chuột, c�
 
 Từ 1.12.8, cập nhật trạng thái giữ nguyên khung thẻ và phần tử cuộn trong DOM, không thay toàn bộ cây HTML sau mỗi sự kiện. Chỉ những nội dung/thuộc tính thay đổi được vá lại để không làm gián đoạn cuộn đang diễn ra.
 
-Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.16.0`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
+Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.19.0`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
 
 Loa chọn trong thẻ được giữ khi cập nhật trạng thái và được nhớ trên trình duyệt sau khi tải lại trang. Bộ nhớ tách theo tài khoản HA, trang và cấu hình thẻ; nếu có nhiều thẻ giống hệt nhau muốn nhớ loa riêng, đặt `storage_key` khác nhau cho từng thẻ. Nếu trình duyệt chặn localStorage, lựa chọn vẫn giữ trong phiên hiện tại. Không tự chuyển sang loa khác nếu loa đã chọn tạm mất kết nối.
 
@@ -465,31 +467,11 @@ Mỗi loa chủ phải được cập nhật riêng; cập nhật `VBot_DEV` kh�
 
 ## Cập nhật chương trình và WebUI
 
-Mỗi loa chủ có hai Update Entity native trong:
+Mỗi loa chủ có một thực thể **Cập nhật chương trình VBot** trong `/config/updates`. Thực thể kiểm tra cả `Version.json` và `html/Version.json`. Chỉ WebUI thay đổi cũng hiện cập nhật.
 
-```text
-Cài đặt → Hệ thống → Cập nhật
-```
+Nút cập nhật và thực thể cùng gửi một lệnh MQTT với đích `both`. VBot tải một gói, cập nhật chương trình trước rồi đến WebUI. Để cập nhật riêng, mở `Update.php` trên loa.
 
-- `Cập Nhật Chương Trình VBot` đọc `Version.json`.
-- `Cập Nhật Giao Diện VBot` đọc `html/Version.json`.
-
-Ngày phát hành và phiên bản hiển thị cùng nhau:
-
-```text
-20/09/2026 - 1.3.1
-```
-
-Custom subscribe retained MQTT cho cả `version` và `releaseDate` của bản đang
-cài, đồng thời đọc file tương ứng trên GitHub cho bản mới nhất. Nếu
-`releaseDate` khác nhau thì được coi là có bản mới; khi thiếu ngày, `version`
-được dùng làm phương án dự phòng.
-
-Các cách kiểm tra:
-
-- Nhấn button `VBot Check Updates` để kiểm tra ngay.
-- Bật switch `Tự động kiểm tra cập nhật VBot` để kiểm tra định kỳ.
-- Xem trực tiếp hai Update Entity trong `/config/updates`.
+ID chương trình được giữ nguyên. Nếu tự động hóa cũ trỏ tới nút hoặc thực thể cập nhật giao diện riêng, hãy chuyển sang mục chương trình trước khi nâng cấp. Cần phiên bản VBot hỗ trợ lệnh `both`.
 
 Khi thiết bị offline, custom bỏ qua kiểm tra cập nhật để tránh thông báo sai.
 Metadata GitHub được cache dùng chung và kiểm tra lại khi thiết bị online trở
@@ -765,3 +747,8 @@ Seek chỉ hỗ trợ Media Player nội bộ. Home Assistant gửi giây; compo
 - Khi phát hành, commit cả `tests` và `.github/workflows/validate.yml` để CI chạy trên GitHub.
 
 <img width="513" height="1021" alt="Image" src="https://github.com/user-attachments/assets/1a5f0020-d08a-4903-9aa8-11587ec6742c" />
+
+## 1.19.0
+
+Cập nhật chương trình VBot hiển thị phần trăm khi thiết bị gửi tiến trình, giai đoạn và trạng thái khôi phục nếu có. Cảm biến MQTT bổ sung cho máy chủ gồm nhiệt độ CPU, RAM, thời gian chạy, bộ thu mic, kết nối USB, phiên bản và số lần ngắt One Hub. Với VBot cũ, cảm biến chưa có dữ liệu có thể hiện unknown. Không cần đổi ID thiết bị.
+

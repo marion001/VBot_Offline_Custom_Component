@@ -72,6 +72,7 @@
     }
     set hass(value){
       const changed=this._entitiesRef!==value.entities||this._devicesRef!==value.devices;
+      if(!changed && this._hass===value && this._registryAttempted)return;
       this._hass=value;this._entitiesRef=value.entities;this._devicesRef=value.devices;
       this._restoreSelection();
       if(!this._registryAttempted||changed)this._loadRegistry();
@@ -91,7 +92,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.18.0';}
+    static get version(){return '1.19.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
