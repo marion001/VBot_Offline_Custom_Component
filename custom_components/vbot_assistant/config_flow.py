@@ -19,7 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 from .const import (
     DOMAIN, CONF_DEVICE_ID, VBot_URL_API, CONF_API_KEY, CONF_CAPABILITIES, CONF_DEVICE_TYPE,
-    DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32,
+    DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ECHO, DEVICE_TYPE_ESP32,
     CONF_AUTO_UPDATE_URL, CONF_URL_SOURCE, CONF_MDNS_LAST_UPDATE,
     URL_SOURCE_MANUAL, URL_SOURCE_MDNS,
     normalize_vbot_url, vbot_api_headers,
@@ -90,13 +90,39 @@ def _notify_device_id_conflict(hass, requested_id: str, existing_entry) -> None:
     )
     create_duplicate_device_issue(hass, requested_id, existing_entry.title)
 
+async def _echo_version(hass, discovery_info, device_id, advertised):
+    """Older Echo firmware advertised protocol revision 1 as app version."""
+    if advertised not in ("", "1", "-1", "N/A"):
+        return advertised
+    try:
+        from ipaddress import ip_address
+        addr = ip_address(discovery_info.host)
+        if addr.version != 4 or not addr.is_private or addr.is_loopback or addr.is_unspecified or addr.is_link_local:
+            return "N/A"
+        async with async_get_clientsession(hass).get(
+            f"http://{addr}:8081/VBot_Client_Info",
+            timeout=aiohttp.ClientTimeout(total=3), allow_redirects=False,
+        ) as response:
+            if response.status != 200:
+                return "N/A"
+            info = await response.json(content_type=None)
+        if (isinstance(info, dict) and info.get("mqtt_client_name") == device_id
+                and "echo" in str(info.get("device", "")).lower()):
+            version = info.get("version")
+            if isinstance(version, str) and version.strip() not in ("", "1", "-1"):
+                return version.strip()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, AttributeError, TypeError):
+        pass
+    return "N/A"
+
+
 async def _async_validate_device(hass, url_api, device_type, device_id, api_key=""):
     """Check the VBot API and return a specific config-flow error key."""
     session = async_get_clientsession(hass)
     timeout = aiohttp.ClientTimeout(total=8, connect=4)
     endpoint = (
         f"{url_api}/VBot_Client_Info"
-        if device_type in (DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32)
+        if device_type in (DEVICE_TYPE_ANDROID, DEVICE_TYPE_ECHO, DEVICE_TYPE_ESP32)
         else url_api
     )
     try:
@@ -154,7 +180,7 @@ async def _async_validate_device(hass, url_api, device_type, device_id, api_key=
             return "wrong_device_type"
     else:
         actual_device = str(payload.get("device", "")).lower()
-        expected = "phicomm" if device_type == DEVICE_TYPE_ANDROID else "esp32"
+        expected = "echo" if device_type == DEVICE_TYPE_ECHO else "phicomm" if device_type == DEVICE_TYPE_ANDROID else "esp32"
         if expected not in actual_device:
             return "wrong_device_type"
     actual_mqtt_client = str(payload.get("mqtt_client_name", "")).strip()
@@ -177,11 +203,12 @@ class VBotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input:
             self.device_id = user_input[CONF_DEVICE_ID].strip()
             device_type = user_input.get(CONF_DEVICE_TYPE, DEVICE_TYPE_HOST)
-            if device_type not in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32):
+            if device_type not in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ECHO, DEVICE_TYPE_ESP32):
                 device_type = DEVICE_TYPE_HOST
             url_api = normalize_vbot_url(user_input[VBot_URL_API], device_type)
             api_key = str(user_input.get(CONF_API_KEY, "")).strip()
             device_name = {
+                DEVICE_TYPE_ECHO: "Amazon Echo Dot / Echo 2 Client",
                 DEVICE_TYPE_ANDROID: "Phicomm R1 Client",
                 DEVICE_TYPE_ESP32: "ESP32 VBot Client",
             }.get(device_type, "VBot Assistant")
@@ -231,6 +258,7 @@ class VBotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             vol.Required(CONF_DEVICE_TYPE, default=DEVICE_TYPE_HOST): vol.In({
                 DEVICE_TYPE_HOST: "Loa Chủ VBot",
+                DEVICE_TYPE_ECHO: "Amazon Echo Dot / Echo 2 Client",
                 DEVICE_TYPE_ANDROID: "Phicomm R1 Client",
                 DEVICE_TYPE_ESP32: "ESP32 / ESP32-S3 Client",
             }),
@@ -246,7 +274,7 @@ class VBotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         device_version = (properties.get("version") or "N/A").strip()
         device_type = (properties.get(CONF_DEVICE_TYPE) or DEVICE_TYPE_HOST).strip()
         capabilities = _parse_capabilities(properties.get(CONF_CAPABILITIES, []))
-        if device_type not in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32):
+        if device_type not in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ECHO, DEVICE_TYPE_ESP32):
             device_type = DEVICE_TYPE_HOST
         url_api = normalize_vbot_url(properties.get("url_api", ""), device_type)
         discovered_at = datetime.now(timezone.utc).isoformat()
@@ -334,6 +362,9 @@ class VBotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             return self.async_abort(reason="already_configured")
 
+        if device_type == DEVICE_TYPE_ECHO:
+            device_version = await _echo_version(self.hass, discovery_info, device_id, device_version)
+            self._discovered_device["version"] = device_version
         self.context["title_placeholders"] = {"name": device_name,}
         persistent_notification.async_create(
             self.hass,

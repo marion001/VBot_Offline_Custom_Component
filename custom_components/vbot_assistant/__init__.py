@@ -20,7 +20,7 @@ from .const import (
     DOMAIN, TTS_DOMAIN, CONF_DEVICE_ID, VBot_URL_API, CONF_API_KEY,
     CONF_DEVICE_TYPE, CONF_AUTO_UPDATE_URL, CONF_URL_SOURCE, CONF_MDNS_LAST_UPDATE,
     URL_SOURCE_MANUAL, URL_SOURCE_MDNS,
-    DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32,
+    DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ECHO, DEVICE_TYPE_ESP32,
     normalize_vbot_url, platforms_for_device,
     get_main_registry_device,
 )
@@ -199,6 +199,7 @@ async def async_migrate_entry(
         DEVICE_TYPE_HOST,
         DEVICE_TYPE_ANDROID,
         DEVICE_TYPE_ESP32,
+        DEVICE_TYPE_ECHO,
     ):
         device_type = DEVICE_TYPE_HOST
     raw_url = options.get(VBot_URL_API, data.get(VBot_URL_API, ""))

@@ -241,6 +241,11 @@ async def async_setup_platform(hass: HomeAssistant, config, async_add_entities, 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities):
     hass.data.setdefault(DOMAIN, {})
     runtime = entry.runtime_data
+    from .const import DEVICE_TYPE_ECHO
+    if runtime.device_type == DEVICE_TYPE_ECHO:
+        from .echo_entities import echo_entities
+        async_add_entities(echo_entities(runtime.device_id, "switch"))
+        return
     device = runtime.device_id
     if not device:
         _LOGGER.error("[VBot Assistant MQTT] Không tìm thấy Tên Client trong mục cấu hình")

@@ -1,3 +1,11 @@
+## 1.20.1
+
+Khi Echo quảng bá phiên bản giao thức 1 hoặc -1 qua mDNS, VBot Assistant đọc phiên bản chương trình từ API của loa và đối chiếu tên Client MQTT. Nếu không xác minh được, thông báo hiển thị N/A.
+
+## 1.20.0
+
+Thêm hồ sơ Amazon Echo Dot / Echo 2 Client cho cấu hình thủ công và phát hiện mDNS. Echo dùng cổng 8081 và tên Client MQTT đã lưu trên loa.
+
 ## 1.19.0
 
 Cập nhật chương trình VBot hiển thị phần trăm khi thiết bị gửi tiến trình, giai đoạn và trạng thái khôi phục nếu có. Cảm biến MQTT bổ sung cho máy chủ gồm nhiệt độ CPU, RAM, thời gian chạy, bộ thu mic, kết nối USB, phiên bản và số lần ngắt One Hub. Với VBot cũ, cảm biến chưa có dữ liệu có thể hiện unknown. Không cần đổi ID thiết bị.

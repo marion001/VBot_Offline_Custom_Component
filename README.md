@@ -2,7 +2,11 @@
 
 Custom component kết nối một hoặc nhiều loa VBot với Home Assistant qua MQTT và API.
 
-Phiên bản hiện tại: `1.19.0`.
+Phiên bản hiện tại: `1.20.1`.
+
+### Liên kết Amazon Echo Dot / Echo 2
+
+Trên WebUI loa, mở **Điều Khiển → Kích hoạt MQTT**, chọn cùng broker với Home Assistant và lưu cấu hình. Trong Home Assistant, chọn **Amazon Echo Dot / Echo 2 Client**, nhập đúng tên Client MQTT của loa và địa chỉ dạng `192.168.1.40:8081`. Để trống API Key loa chủ. Sau khi cập nhật custom, khởi động lại Home Assistant rồi mở lại hộp thoại thêm thiết bị.
 
 - Bản **1.18.1** gộp cập nhật chương trình và WebUI vào một thực thể và một nút cho mỗi loa. Nếu tự động hóa đang dùng ID cập nhật giao diện cũ, hãy chuyển sang ID cập nhật chương trình.
 
@@ -71,7 +75,7 @@ Tab Điều khiển và Trạng thái có vùng cuộn riêng bằng chuột, c�
 
 Từ 1.12.8, cập nhật trạng thái giữ nguyên khung thẻ và phần tử cuộn trong DOM, không thay toàn bộ cây HTML sau mỗi sự kiện. Chỉ những nội dung/thuộc tính thay đổi được vá lại để không làm gián đoạn cuộn đang diễn ra.
 
-Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.19.0`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
+Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.20.1`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
 
 Loa chọn trong thẻ được giữ khi cập nhật trạng thái và được nhớ trên trình duyệt sau khi tải lại trang. Bộ nhớ tách theo tài khoản HA, trang và cấu hình thẻ; nếu có nhiều thẻ giống hệt nhau muốn nhớ loa riêng, đặt `storage_key` khác nhau cho từng thẻ. Nếu trình duyệt chặn localStorage, lựa chọn vẫn giữ trong phiên hiện tại. Không tự chuyển sang loa khác nếu loa đã chọn tạm mất kết nối.
 
@@ -142,6 +146,7 @@ Khi thêm thủ công, chọn đúng loại thiết bị. Có thể nhập URL c
 | Loại thiết bị | Ví dụ nhập | URL được sử dụng |
 |---|---|---|
 | Loa chủ VBot | `192.168.1.10` | `http://192.168.1.10:5002` |
+| Amazon Echo Dot / Echo 2 Client | `192.168.1.40` | `http://192.168.1.40:8081` |
 | Phicomm R1 Client | `192.168.1.20` | `http://192.168.1.20:8081` |
 | ESP32/ESP32-S3 Client | `192.168.1.30` | `http://192.168.1.30` |
 

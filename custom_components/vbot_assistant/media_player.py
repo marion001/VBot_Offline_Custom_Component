@@ -46,6 +46,11 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback
 ) -> None:
     runtime = entry.runtime_data
+    from .const import DEVICE_TYPE_ECHO
+    if runtime.device_type == DEVICE_TYPE_ECHO:
+        from .echo_entities import echo_entities
+        async_add_entities(echo_entities(runtime.device_id, "media_player"))
+        return
     device = runtime.device_id
     if not device:
         _LOGGER.error("Không tìm thấy device_id trong cấu hình")

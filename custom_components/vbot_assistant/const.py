@@ -33,6 +33,7 @@ CONF_CAPABILITIES = "capabilities"
 URL_SOURCE_MANUAL = "manual"
 URL_SOURCE_MDNS = "mdns"
 DEVICE_TYPE_HOST = "vbot_host"
+DEVICE_TYPE_ECHO = "echo_client"
 DEVICE_TYPE_ANDROID = "android_client"
 DEVICE_TYPE_ESP32 = "esp32_client"
 
@@ -43,6 +44,8 @@ ESP32_PLATFORMS = ["switch", "number", "sensor", "binary_sensor", "button", "tex
 
 def platforms_for_device(data: dict) -> list[str]:
     """Return only platforms implemented by the configured device profile."""
+    if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ECHO:
+        return ["switch", "number", "sensor", "button", "media_player"]
     if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ANDROID:
         return ANDROID_PLATFORMS
     if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ESP32:
@@ -62,6 +65,7 @@ def normalize_vbot_url(value: str | None, device_type: str | None = None) -> str
     parsed = urlsplit(value)
     default_port = {
         DEVICE_TYPE_HOST: 5002,
+        DEVICE_TYPE_ECHO: 8081,
         DEVICE_TYPE_ANDROID: 8081,
     }.get(device_type)
     try:
