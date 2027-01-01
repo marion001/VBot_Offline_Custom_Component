@@ -1,5 +1,7 @@
 """MQTT profile for VBot Echo, port 8081."""
 import json
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from homeassistant.components import mqtt
 from homeassistant.components.binary_sensor import BinarySensorEntity
@@ -52,7 +54,17 @@ class EchoButton(EchoEntity, ButtonEntity):
 
 
 class EchoSwitch(EchoEntity, SwitchEntity):
+    _radio_available = True
+
+    @property
+    def available(self):
+        return self._radio_available and super().available
+
     def update_value(self, value):
+        if self._path.rsplit("/", 1)[-1] in ("bluetooth_audio", "bluetooth_reconnect", "bluetooth_speaker", "airplay"):
+            self._radio_available = value in ("ON", "OFF")
+            if not self._radio_available:
+                self._attr_is_on = None
         if value in ("ON", "OFF"):
             self._attr_is_on = value == "ON"
 
@@ -112,7 +124,44 @@ class EchoSensor(EchoEntity, SensorEntity):
         self._attr_native_value = (float(value) if value else None) if self._attr_native_unit_of_measurement else value or None
 
 
+_ECHO_LOGO = "vbot-assistant://logo.png"
+
+
+def _echo_artwork(value):
+    """Accept public cover hosts only. Never proxy arbitrary MQTT URLs."""
+    if not isinstance(value, str) or len(value) > 1500 or not value.isascii():
+        return None
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return None
+    if url.scheme != "https" or not url.path.startswith("/"):
+        return None
+    if url.netloc.lower() not in {
+        "img.youtube.com", "i.ytimg.com", "i1.ytimg.com", "i2.ytimg.com",
+        "i3.ytimg.com", "i4.ytimg.com", "photo-zmp3.zmdcdn.me",
+        "photo-resize-zmp3.zmdcdn.me", "photo-zmp3.zadn.vn",
+    }:
+        return None
+    return url.geturl()
+
+
 class EchoPlayer(EchoEntity, MediaPlayerEntity):
+    @property
+    def media_image_remotely_accessible(self):
+        return False
+
+    async def async_get_media_image(self):
+        if self._attr_media_image_url == _ECHO_LOGO:
+            try:
+                read = Path(__file__).with_name("logo.png").read_bytes
+                return await self.hass.async_add_executor_job(read), "image/png"
+            except OSError:
+                return None, None
+        return await super().async_get_media_image()
+
+    _attr_media_image_url = None
+
     _BASE_FEATURES = (
         Feature.PLAY | Feature.PAUSE | Feature.STOP | Feature.NEXT_TRACK |
         Feature.PREVIOUS_TRACK | Feature.VOLUME_SET | Feature.VOLUME_STEP
@@ -146,6 +195,16 @@ class EchoPlayer(EchoEntity, MediaPlayerEntity):
         if media.get("seekable"):
             self._attr_supported_features |= Feature.SEEK
         self._attr_media_title = media.get("title") or None
+        self._attr_media_artist = media.get("artist") or None
+        self._attr_media_image_url = None
+        if self._attr_state in (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED):
+            self._attr_media_image_url = (
+                _echo_artwork(media.get("cover"))
+                or _echo_artwork(media.get("media_image_url"))
+                or _ECHO_LOGO
+            )
+        if media.get("source") == "multiroom":
+            self._attr_supported_features = Feature.VOLUME_SET | Feature.VOLUME_STEP
         self._attr_media_duration = media.get("duration") or None
         self._attr_media_position = media.get("position")
         self._attr_media_position_updated_at = dt.utcnow()
@@ -199,6 +258,10 @@ def echo_entities(device, platform):
         ]
     ]
     specs["switch"] += [
+        (EchoSwitch, "switch/bluetooth_audio", "Nhận nhạc Bluetooth"),
+        (EchoSwitch, "switch/bluetooth_reconnect", "Tự kết nối lại điện thoại"),
+        (EchoSwitch, "switch/bluetooth_speaker", "Phát qua loa Bluetooth"),
+        (EchoSwitch, "switch/airplay", "Bộ nhận AirPlay 2"),
         (EchoSwitch, "switch/do_not_disturb", "Không làm phiền"),
         (EchoSwitch, "switch/multi_press", "Nhấn nhiều lần"),
         (EchoSwitch, "switch/multiroom", "Nhận âm thanh Multiroom"),
@@ -222,6 +285,9 @@ def echo_entities(device, platform):
     ]
     specs["sensor"] += [
         (EchoSensor, "sensor/" + key, title, unit) for key, title, unit in [
+            ("gamer", "Liên kết Gamer92000", None),
+            ("airplay", "Trạng thái bộ nhận AirPlay 2", None),
+            ("audio_source", "Nguồn âm thanh VBot", None),
             ("version", "Phiên bản chương trình", None), ("build", "Bản dựng", None),
             ("ip", "Địa chỉ IP", None), ("mode", "Chế độ sử dụng", None),
             ("temperature", "Nhiệt độ CPU", "°C"),

@@ -92,7 +92,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.21.1';}
+    static get version(){return '1.22.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -228,7 +228,10 @@
     _content(rows){
       if(this._echo()){
         if(this._tab==='multiroom')return this._group('Multiroom',rows.filter(e=>this._echoRoom(e)));
-        if(this._tab==='control')return this._group('Điều khiển Echo',rows.filter(e=>!this._echoRoom(e)&&['button','number','switch','select'].includes(domain(e.entity_id))));
+        if(this._tab==='control'){
+          const wireless=e=>/_echo_(?:switch\/(?:bluetooth_audio|bluetooth_reconnect|bluetooth_speaker|airplay)|sensor\/(?:gamer|airplay|audio_source))_/.test(e.unique_id||'');
+          return this._group('Điều khiển Echo',rows.filter(e=>!wireless(e)&&!this._echoRoom(e)&&['button','number','switch','select'].includes(domain(e.entity_id))))+this._group('Bluetooth · AirPlay 2',rows.filter(wireless));
+        }
         if(this._tab==='media')return rows.filter(e=>domain(e.entity_id)==='media_player').map(e=>this._media(e)).join('')+this._group('Tác vụ phát nhạc',rows.filter(e=>e.unique_id?.includes('_echo_script/')));
       }
       if(this._tab==='multiroom')return this._multiroom();

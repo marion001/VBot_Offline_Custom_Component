@@ -2,13 +2,17 @@
 
 Custom component kết nối một hoặc nhiều loa VBot với Home Assistant qua MQTT và API.
 
-Phiên bản hiện tại: `1.21.1`.
+Phiên bản hiện tại: `1.22.0`.
 
 ### Liên kết Amazon Echo Dot / Echo 2
 
 Trên WebUI loa, mở **Điều Khiển → Kích hoạt MQTT**, chọn cùng broker với Home Assistant và lưu cấu hình. Trong Home Assistant, chọn **Amazon Echo Dot / Echo 2 Client**, nhập đúng tên Client MQTT của loa và địa chỉ dạng `192.168.1.40:8081`. Để trống API Key loa chủ. Sau khi cập nhật custom, khởi động lại Home Assistant rồi mở lại hộp thoại thêm thiết bị.
 
-Echo có 40 thực thể. Thẻ VBot Ultimate Card giữ tiêu đề bạn đã đặt và hiển thị các mục Media, Multiroom, Điều khiển và Trạng thái. Giữ nguyên thiết bị đã liên kết khi nâng cấp để các tự động hóa tiếp tục dùng các ID hiện có.
+Echo có 47 thực thể. Bản 1.22.0 bổ sung điều khiển Bluetooth và AirPlay 2, trạng thái liên kết Gamer92000, AirPlay và nguồn âm thanh. Khi chưa cài plugin AirPlay 2, công tắc tương ứng có thể báo không khả dụng.
+
+Echo Build 9 vẫn dùng được với custom này. Từ Build 10, loa gửi ảnh bìa qua MQTT khi nguồn nhạc cung cấp ảnh được hỗ trợ. Khi thiếu ảnh, trình phát dùng logo VBot. Với Multiroom, thông tin nghệ sĩ, thời lượng và vị trí phát phụ thuộc vào dữ liệu loa chủ gửi.
+
+Thẻ VBot Ultimate Card giữ tiêu đề bạn đã đặt và hiển thị các mục Media, Multiroom, Điều khiển và Trạng thái. Giữ nguyên thiết bị đã liên kết khi nâng cấp để các tự động hóa tiếp tục dùng các ID hiện có.
 
 - Bản **1.18.1** gộp cập nhật chương trình và WebUI vào một thực thể và một nút cho mỗi loa. Nếu tự động hóa đang dùng ID cập nhật giao diện cũ, hãy chuyển sang ID cập nhật chương trình.
 
@@ -77,7 +81,7 @@ Tab Điều khiển và Trạng thái có vùng cuộn riêng bằng chuột, c�
 
 Từ 1.12.8, cập nhật trạng thái giữ nguyên khung thẻ và phần tử cuộn trong DOM, không thay toàn bộ cây HTML sau mỗi sự kiện. Chỉ những nội dung/thuộc tính thay đổi được vá lại để không làm gián đoạn cuộn đang diễn ra.
 
-Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.21.1`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
+Từ 1.13.1, trong lúc cuộn thẻ/trang, bản vá DOM được hoãn đến khi dừng cuộn khoảng 0,6 giây, rồi áp dụng trạng thái mới nhất. Không chặn wheel/touch/scroll của trang, không gán lại scrollTop trong cập nhật thông thường, không ghi lại chiều cao nếu không đổi. Chỉ khôi phục vị trí đã nhớ khi chuyển tab hoặc loa. Có thể kiểm tra phiên bản JS thực sự đang nạp trong Console bằng `customElements.get('vbot-ultimate-card').version`; phiên bản này phải là `1.22.0`. Nếu còn bản cũ, kiểm tra resource trùng và tải lại hoàn toàn trang/ứng dụng HA.
 
 Loa chọn trong thẻ được giữ khi cập nhật trạng thái và được nhớ trên trình duyệt sau khi tải lại trang. Bộ nhớ tách theo tài khoản HA, trang và cấu hình thẻ; nếu có nhiều thẻ giống hệt nhau muốn nhớ loa riêng, đặt `storage_key` khác nhau cho từng thẻ. Nếu trình duyệt chặn localStorage, lựa chọn vẫn giữ trong phiên hiện tại. Không tự chuyển sang loa khác nếu loa đã chọn tạm mất kết nối.
 

@@ -1,3 +1,9 @@
+## 1.22.0 · 01/01/2027
+
+- Echo có 47 thực thể MQTT, giữ nguyên ID của 40 thực thể cũ. Thẻ VBot Ultimate Card nhóm riêng các điều khiển Bluetooth và AirPlay 2.
+- Trình phát hỗ trợ ảnh bìa và thông tin Multiroom từ Echo Build 10. Build 9 vẫn dùng được và hiển thị logo VBot khi thiếu ảnh.
+- Sau khi cập nhật, khởi động lại Home Assistant và tải lại giao diện. Không cần thêm lại thiết bị.
+
 ## 1.21.1 · 01/01/2027
 
 - Echo Dot và Echo 2 có 40 thực thể. Thẻ điều khiển giữ tiêu đề người dùng và chỉ hiện các chức năng Echo hỗ trợ.
