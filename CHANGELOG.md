@@ -1,7 +1,17 @@
-## 1.23.0 ? 01/01/2027
+## 1.25.0 · 01/01/2027
 
-- Th?m t?m ki?m v? ph?t nh?c tr?n Echo t? YouTube, Zing MP3 v? th? vi?n VBot Server.
-- C?p nh?t VBot Ultimate Card cho Echo v? h? tr? g?i th?ng b?o TTS qua tr?nh ph?t.
+- Thẻ VBot Ultimate Card đồng bộ playlist với Echo Build 18. Người dùng có thể tạo, đổi tên, sắp xếp bài và phát danh sách từ Home Assistant.
+- Khi cập nhật, chép cả thư mục `custom_components/vbot_assistant`, khởi động lại Home Assistant và tải lại trang để nhận thẻ mới.
+
+## 1.24.0 · 01/01/2027
+
+- Đồng bộ hai chiều playlist Echo giữa VBot Ultimate Card và WebUI loa. Thêm kiểm tra tránh ghi đè thay đổi từ thiết bị khác.
+- Cần Echo hỗ trợ API playlist. Với danh sách có tệp nội bộ, dùng WebUI Echo để phát.
+
+## 1.23.0 · 01/01/2027
+
+- Thêm tìm kiếm và phát nhạc trên Echo từ YouTube, Zing MP3 và thư viện VBot Server.
+- Cập nhật VBot Ultimate Card cho Echo và hỗ trợ gửi thông báo TTS qua trình phát.
 
 ## 1.22.0 · 01/01/2027
 

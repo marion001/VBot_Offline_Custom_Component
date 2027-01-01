@@ -50,10 +50,12 @@ async def async_setup_entry(
     if runtime.device_type == DEVICE_TYPE_ECHO:
         from .echo_entities import echo_entities
         from .echo_catalog import EchoCatalog
+        from .echo_playlists import register_playlists
         from .echo_entities import _echo_artwork
         players = list(echo_entities(runtime.device_id, "media_player"))
         for player in players:
             player.catalog = EchoCatalog(runtime.api_url, _echo_artwork)
+            register_playlists(hass, entry, player)
         async_add_entities(players)
         return
     device = runtime.device_id

@@ -110,7 +110,7 @@ class EchoCatalog:
                 title = str(row.get("title") or "").strip()[:160]
                 if not title or "://" in title:
                     continue
-                item = {"src": key, "query": title}
+                item = {"src": key, "query": title, "title": title}
                 if key != "library":
                     pattern = r"[\w-]{11}" if key == "youtube" else r"[a-zA-Z0-9]{6,20}"
                     if not re.fullmatch(pattern, str(row.get("id") or ""), re.ASCII):
@@ -144,6 +144,9 @@ class EchoCatalog:
         if any(not isinstance(t, str) or t not in self.tracks for t in tracks):
             raise HomeAssistantError("Kết quả đã hết hạn hoặc thuộc loa khác. Hãy tìm lại bài.")
         items = [self.tracks[t] for t in tracks]
+        await self.play_items(hass, items)
+
+    async def play_items(self, hass, items, shuffle=False):
         if self.lock.locked():
             raise HomeAssistantError("Echo đang xử lý bài vừa chọn.")
         session = async_get_clientsession(hass)
@@ -151,7 +154,7 @@ class EchoCatalog:
             async with self.lock, asyncio.timeout(45):
                 endpoint = await self._server(session)
                 result = await self._request(session, endpoint, {"action": "queue", "op": "start",
-                    "index": 0, "items": items, "repeat": "off", "shuffle": False})
+                    "index": 0, "items": items, "repeat": "off", "shuffle": shuffle})
                 if not result.get("queue", {}).get("active"):
                     raise HomeAssistantError("Máy chủ chưa xác nhận phát nhạc trên Echo.")
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError) as err:

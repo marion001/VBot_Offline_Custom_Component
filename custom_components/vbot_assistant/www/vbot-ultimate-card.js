@@ -21,7 +21,7 @@
       super();this.attachShadow({mode:'open'});this._tab='media';this._registry=null;this._loading=false;
       this._busy=new Set();this._signature='';this._generation=0;
       this._catalog=null;this._requestSeq=0;this._clock=null;
-      this._echoLists=new Map();this._playlistDrafts=new Map();this._ttsDrafts=new Map();this._composing=new Set();
+      this._echoLists=new Map();this._echoPending=new Set();this._playlistDrafts=new Map();this._ttsDrafts=new Map();this._composing=new Set();
       this._roomDrafts=new Map();
       this._btOperations=new Map();
       this._foldOpen={playlist:false,tts:false,library:false,'status-network':true,'status-audio':false,'status-system':false};
@@ -57,6 +57,7 @@
       this.shadowRoot.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true;},true);
       this.shadowRoot.addEventListener('toggle',e=>{
         if(e.target.hasAttribute('data-media-extras'))this._extrasOpen=e.target.open;
+        if(e.target.dataset.fold==='playlist'&&e.target.open&&this._echo()&&!this._foldOpen.playlist)this._refreshEchoBook(true);
         if(e.target.dataset.fold)this._foldOpen[e.target.dataset.fold]=e.target.open;
       },true);
       this.shadowRoot.addEventListener('focusout',()=>setTimeout(()=>this._queue(),0));
@@ -79,11 +80,14 @@
       this._queue();
     }
     connectedCallback(){
+      clearInterval(this._echoPoll);
+      this._echoPoll=setInterval(()=>this._refreshEchoBook(false),15000);
       document.addEventListener('visibilitychange',this._visibility);this._queue();this._scheduleClock();
       for(const type of ['wheel','touchmove','scroll'])document.addEventListener(type,this._scrollActivity,{capture:true,passive:true});
       if(window.ResizeObserver){this._resizeObserver??=new ResizeObserver(()=>this._measureMedia());this._resizeObserver.observe(this);}
     }
     disconnectedCallback(){
+      clearInterval(this._echoPoll);
       if(this._frame)cancelAnimationFrame(this._frame);this._frame=null;
       clearTimeout(this._clock);this._clock=null;clearTimeout(this._scrollTimer);this._scrollTimer=null;this._scrollUntil=0;
       this._resizeObserver?.disconnect();document.removeEventListener('visibilitychange',this._visibility);
@@ -92,7 +96,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.23.0';}
+    static get version(){return '1.25.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -624,12 +628,81 @@
       const busy=this._composing.has('radio:'+this._selected);
       return this._panelStart('radio','Đài Radio Trực Tuyến','mdi:radio')+`<div class="playlist-picker"><select data-radio-choice aria-label="Chọn đài Radio để phát" ${this._disabled(select)||busy?'disabled':''}>${options.map(option=>`<option value="${esc(option)}" ${option===chosen?'selected':''}>${esc(option)}</option>`).join('')}</select><button data-play-radio class="action-primary" ${!play||this._disabled(play)||this._disabled(select)||busy||!options.includes(chosen)?'disabled':''}><ha-icon icon="mdi:play"></ha-icon> ${busy?'Đang mở…':'Phát Radio'}</button></div></div></details>`;
     }
+    _refreshEchoBook(force){
+      if(document.hidden||!this._echo()||this._tab!=='media'||(!force&&!this._foldOpen.playlist))return;
+      const id=this._rows().find(e=>domain(e.entity_id)==='media_player')?.entity_id;
+      if(id)this._echoOperation(id,'read',{},!force);
+    }
+    async _echoOperation(id,op,params={},quiet=false){
+      if(this._echoPending.has(id)){
+        if(!quiet&&op!=='read'){this._error='Đang đồng bộ playlist. Vui lòng thử lại.';this._queue()}
+        return;
+      }
+      const old=this._echoLists.get(id),generation=this._generation;
+      this._echoPending.add(id);
+      try{
+        const result=await this._mediaRequest({type:DOMAIN+'/echo_playlist',entity_id:id,op,
+          ...(op==='read'?{}:{rev:old?.rev,index:old?.selected??0}),...params});
+        if(!Array.isArray(result?.lists))throw Error('Dữ liệu playlist không hợp lệ.');
+        if(quiet&&old?.rev===result.rev&&!old?.error)return;
+        const name=old?.lists?.[old.selected]?.name;
+        const selected=result.selected??result.lists.findIndex(x=>x.name===name);
+        result.selected=Math.max(0,Math.min(selected,result.lists.length-1));
+        this._echoLists.set(id,result);
+        if(generation===this._generation){
+          if(!quiet)this._error='';
+          this._signature='';this._queue();
+        }
+        return result;
+      }catch(error){
+        const message=error.message||'Không kết nối được playlist trên Echo.';
+        this._echoLists.set(id,{...old,error:message});
+        if(generation===this._generation){if(!quiet)this._error=message;this._signature='';this._queue()}
+      }finally{this._echoPending.delete(id)}
+    }
     _echoPlaylist(player){
-      const list=this._echoLists.get(player.entity_id)||[];
-      const rows=list.map((item,i)=>`<div class="result"><span>${i+1}</span><span class="result-name">${esc(item.title)}</span><button class="icon" data-echo-remove="${i}" aria-label="Bỏ bài"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('');
-      return this._panelStart('playlist','Playlist · '+list.length+'/50','mdi:playlist-play')+
-        (rows||'<p class="empty">Nhấn dấu + trong Khám phá âm nhạc để thêm bài vào danh sách tạm của loa.</p>')+
-        `<div class="tts-actions"><small class="hint">Danh sách tạm trong thẻ này</small><button class="action-primary" data-echo-list ${!list.length||this._disabled(player)?'disabled':''}>Phát danh sách</button></div></div></details>`;
+      const id=player.entity_id,book=this._echoLists.get(id),lists=book?.lists||[],index=book?.selected??0,list=lists[index];
+      if(this._foldOpen.playlist&&!book&&!this._echoPending.has(id))queueMicrotask(()=>this._echoOperation(id,'read'));
+      const btn=(op,name,off=false,pos=-1)=>`<button class="action-primary" data-pl-op="${op}" data-pos="${pos}" ${off?'disabled':''}>${name}</button>`;
+      const tracks=list?.items||[];
+      const needsWeb=tracks.some(x=>x.src==='local');
+      const rows=tracks.map((x,i)=>`<div class="result"><span>${i+1}</span><span class="result-name">${esc(x.title)} · ${esc(x.src)}</span><div class="pl-track-controls">${btn('up','↑',!i,i)}${btn('down','↓',i===tracks.length-1,i)}${btn('remove','×',false,i)}</div></div>`).join('');
+      return this._panelStart('playlist','Playlist · '+lists.length+'/20','mdi:playlist-play','media-panel echo-playlists')+
+        `<div class="pl-controls">${btn('read','Làm mới')}${btn('create','+ Tạo playlist',!book?.lists||lists.length>=20)}</div>
+        ${book?.error?'<p role="alert">'+esc(book.error)+'</p>':''}
+        ${list?`<select data-echo-select aria-label="Playlist" style="width:100%">${lists.map((x,i)=>`<option value="${i}" ${index===i?'selected':''}>${esc(x.name)} · ${x.items.length}/50</option>`).join('')}</select>
+        <div class="pl-controls">${btn('play','▶ Phát tất cả',!tracks.length||needsWeb)}${btn('shuffle','Ngẫu nhiên',!tracks.length||needsWeb)}${btn('rename','Đổi tên')}${btn('delete','Xóa playlist')}</div>
+        ${needsWeb?'<p class="hint">Có nhạc nội bộ. Mở tab Nhạc trên Echo để phát toàn bộ danh sách này.</p>':''}
+        <div style="max-height:360px;overflow:auto">${rows}</div>`:'<p class="empty">Tạo playlist trên loa để thêm bài.</p>'}
+        <small class="hint">Dùng chung với WebUI Echo. Nhấn + trong Khám phá âm nhạc để thêm vào playlist đang chọn.</small></div></details>`;
+    }
+    async _editEcho(id,op,pos,track){
+      const gen=this._generation;
+      let book=this._echoLists.get(id);
+      if(op==='read')return this._echoOperation(id,'read');
+      if(!book?.lists)book=await this._echoOperation(id,'read');
+      if(!book||gen!==this._generation)return;
+      let list=book.lists[book.selected];
+      if(op==='add'&&!list){
+        const name=prompt('Tên playlist mới');if(!name)return;
+        book=await this._echoOperation(id,'create',{name});
+        if(!book||gen!==this._generation)return;
+        list=book.lists[book.selected];
+      }
+      if(op==='create'||op==='rename'){
+        const name=prompt('Tên playlist',op==='rename'?list.name:'');
+        if(name)return this._echoOperation(id,op,{name});
+        return;
+      }
+      if(!list)return;
+      if(op==='add'){
+        if(!confirm('Thêm vào playlist “'+list.name+'”?'))return;
+        this._foldOpen.playlist=true;
+        return this._echoOperation(id,op,{track});
+      }
+      if(op==='delete'&&!confirm('Xóa playlist “'+list.name+'” trên loa?'))return;
+      if(op==='remove'&&!confirm('Bỏ bài này khỏi playlist?'))return;
+      return this._echoOperation(id,op,{pos});
     }
     _echoTts(player){
       const disabled=this._disabled(player)?'disabled':'';
@@ -683,7 +756,7 @@
         ${c?.title?`<h4 class="result-title">${esc(c.title)}</h4>`:''}
         <div class="results">${(c?.items||[]).map((item,i)=>{
           const image=this._image(item.thumbnail);
-          return `<div class="result"><div class="result-cover"><ha-icon icon="${item.can_expand?'mdi:folder-music':'mdi:music-note'}"></ha-icon>${image?`<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</div><div class="result-name">${esc(item.title)}${this._echo()&&item.can_play?`<button class="icon" data-echo-add="${i}" aria-label="Thêm vào Playlist" title="Thêm vào Playlist" ${(this._echoLists.get(player.entity_id)?.length||0)>=50?'disabled':''}><ha-icon icon="mdi:plus"></ha-icon></button>`:''}</div>${item.can_expand?`<button class="icon" data-browse="${i}" aria-label="Mở ${esc(item.title)}" ${c?.busy?'disabled':''}><ha-icon icon="mdi:chevron-right"></ha-icon></button>`:''}${item.can_play?`<button class="icon" data-play-result="${i}" aria-label="Phát ${esc(item.title)}" ${this._disabled(player)?'disabled':''}><ha-icon icon="mdi:play-circle"></ha-icon></button>`:''}</div>`;
+          return `<div class="result"><div class="result-cover"><ha-icon icon="${item.can_expand?'mdi:folder-music':'mdi:music-note'}"></ha-icon>${image?`<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</div><div class="result-name">${esc(item.title)}${this._echo()&&item.can_play?`<button class="icon" data-echo-add="${i}" aria-label="Thêm vào Playlist" title="Thêm vào Playlist" ><ha-icon icon="mdi:plus"></ha-icon></button>`:''}</div>${item.can_expand?`<button class="icon" data-browse="${i}" aria-label="Mở ${esc(item.title)}" ${c?.busy?'disabled':''}><ha-icon icon="mdi:chevron-right"></ha-icon></button>`:''}${item.can_play?`<button class="icon" data-play-result="${i}" aria-label="Phát ${esc(item.title)}" ${this._disabled(player)?'disabled':''}><ha-icon icon="mdi:play-circle"></ha-icon></button>`:''}</div>`;
         }).join('')}</div>${c&&!c.busy&&!c.items?.length&&!c.error?`<p class="empty">${this._echo()?'Chọn Zing MP3, YouTube hoặc thư viện máy chủ rồi nhập tên bài hát.':'Chọn nguồn để duyệt nhạc hoặc nhập từ khóa và tìm kiếm.'}</p>`:''}</div></details>`;
     }
     async _mediaRequest(request){
@@ -748,25 +821,21 @@
       if(b.hasAttribute('data-play-playlist'))this._compose('playlist');
       if(b.hasAttribute('data-play-radio'))this._compose('radio');
       if(b.hasAttribute('data-send-tts'))this._compose('tts');
-      if(this._echo()&&b.matches('[data-echo-say],[data-echo-list],[data-echo-add],[data-echo-remove]')){
+      if(this._echo()&&b.matches('[data-echo-say],[data-echo-add],[data-pl-op]')){
         const player=this._rows().find(e=>domain(e.entity_id)==='media_player');
         if(!player)return;
-        const id=player.entity_id,list=this._echoLists.get(id)||[];
+        const id=player.entity_id;
         if(b.hasAttribute('data-echo-say')){
           const value=this.shadowRoot.querySelector('[data-tts-draft]')?.value.trim();
           if(!value){this._error='Nhập nội dung cần đọc.';this._queue();return}
           return this._service(id,'play_media',{media_content_type:'vbot_echo_tts',media_content_id:value});
         }
-        if(b.hasAttribute('data-echo-list')){
-          if(list.length)return this._service(id,'play_media',{media_content_type:'vbot_echo_list',media_content_id:JSON.stringify(list.map(x=>x.media_content_id))});
-          return;
-        }
         if(b.hasAttribute('data-echo-add')){
           const item=this._catalog?.items[Number(b.dataset.echoAdd)];
-          if(!item?.can_play||this._catalog.entity!==id||list.length>=50)return;
-          list.push(item);
-        }else list.splice(Number(b.dataset.echoRemove),1);
-        this._echoLists.set(id,list);this._signature='';this._queue();return;
+          if(item?.can_play&&this._catalog.entity===id)return this._editEcho(id,'add',0,item.media_content_id);
+          return;
+        }
+        return this._editEcho(id,b.dataset.plOp,Number(b.dataset.pos));
       }
       if(b.dataset.volumeMute){
         const id=b.dataset.volumeMute;
@@ -812,6 +881,12 @@
     _change(event){
       const t=event.target;
       this._scrollUntil=0;clearTimeout(this._scrollTimer);this._scrollTimer=null;
+      if(t.hasAttribute('data-echo-select')){
+        const player=this._rows().find(e=>domain(e.entity_id)==='media_player');
+        const book=this._echoLists.get(player?.entity_id);
+        if(book?.lists?.[+t.value]){book.selected=+t.value;t.blur();this._signature='';this._queue()}
+        return;
+      }
       if(t.hasAttribute('data-device')){this._selectDevice(t.value);t.blur();this._queue();return;}
       if(t.hasAttribute('data-room-member')){this._roomDrafts.set(this._selected,[...this.shadowRoot.querySelectorAll('[data-room-member]:checked')].map(e=>e.dataset.roomMember));t.blur();this._signature='';this._queue();return;}
       if(t.hasAttribute('data-room-volume')){
@@ -840,6 +915,15 @@
     main.entity-scroll{height:var(--vbot-tab-height, min(70vh,800px));overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--secondary-text-color) transparent}main.entity-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}main.entity-scroll::-webkit-scrollbar{width:7px}main.entity-scroll::-webkit-scrollbar-thumb{background:var(--divider-color);border-radius:8px}
     .connection-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}.connection{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--divider-color);border-radius:11px;background:var(--card-background-color)}.connection>ha-icon{--mdc-icon-size:21px;flex-shrink:0;color:var(--secondary-text-color)}.connection>div{min-width:0}.connection strong{display:block;font-size:11px;font-weight:600}.connection span{display:block;font-size:10px;line-height:1.5;color:var(--secondary-text-color);overflow-wrap:anywhere}.connection.connected>ha-icon{color:var(--accent)}.connection.connected{border-color:color-mix(in srgb,var(--accent) 35%,var(--divider-color))}
     .fold-panel>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:14px;font-weight:600}.fold-panel>summary::-webkit-details-marker{display:none}.fold-panel>summary>ha-icon{--mdc-icon-size:21px;color:var(--accent)}.fold-chevron{margin-left:auto;transition:transform .15s}.fold-panel[open]>summary .fold-chevron{transform:rotate(180deg)}.fold-body{padding-top:16px}.library-toolbar{text-align:right}.library-toolbar button{font-size:12px;display:inline-flex;align-items:center;gap:5px}.player-settings{border-top:1px solid var(--divider-color);margin-top:20px;padding-top:4px}.player-settings .row:last-child{border-bottom:0;padding-bottom:0}
+    .echo-playlists .fold-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
+    .echo-playlists .pl-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .echo-playlists .pl-controls button{padding:9px 5px;min-width:0;white-space:normal;min-height:40px}
+    .echo-playlists .pl-track-controls{display:flex;gap:9px}
+    .echo-playlists .pl-track-controls button{width:36px;min-height:38px;padding:0;font-size:16px}
+    .echo-playlists .result{padding:13px 0;gap:10px}
+    .echo-playlists .hint,.echo-playlists select{margin:0;min-width:0;box-sizing:border-box}
+    @container (min-width:405px){.echo-playlists .pl-controls:has([data-pl-op="play"]){grid-template-columns:1.12fr 1fr .82fr 1fr}}
+    @container (max-width:335px){.echo-playlists .result{flex-wrap:wrap}.echo-playlists .pl-track-controls{width:100%;justify-content:flex-end}}
     .media-panel{margin-top:20px;border:1px solid var(--divider-color);border-radius:16px;padding:16px}.media-panel h3{display:flex;align-items:center;gap:7px}.media-panel h3 ha-icon{color:var(--accent);--mdc-icon-size:21px}.playlist-picker{display:flex;align-items:center;gap:10px}.playlist-picker select{flex:1;min-width:0}.action-primary{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;background:var(--accent);color:var(--text-primary-color,#fff);border-color:var(--accent);font-size:12px}.action-primary:hover{background:var(--accent);filter:brightness(1.08)}.action-primary ha-icon{--mdc-icon-size:18px}.media-panel textarea{box-sizing:border-box;width:100%;resize:vertical;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;padding:11px;line-height:1.5}.tts-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.tts-actions .hint{margin:0}@media(max-width:380px){.playlist-picker{align-items:stretch;flex-direction:column}.tts-actions{flex-wrap:wrap}}
     :host{display:block;color:var(--primary-text-color);--accent:var(--primary-color,#03a9f4)}*{box-sizing:border-box}
     ha-card{overflow:hidden;background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,16px)}
