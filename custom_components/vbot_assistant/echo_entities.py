@@ -12,6 +12,7 @@ from homeassistant.components.number import NumberEntity
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt
 
 from .availability import MQTTAvailabilityMixin
@@ -147,6 +148,28 @@ def _echo_artwork(value):
 
 
 class EchoPlayer(EchoEntity, MediaPlayerEntity):
+    async def async_browse_media(self, media_content_type=None, media_content_id=None):
+        return self.catalog.browse(media_content_id)
+
+    async def async_search_media(self, query):
+        return await self.catalog.search(self.hass, query)
+
+    async def async_play_media(self, media_type, media_id, **kwargs):
+        if media_type == "vbot_echo_tts":
+            text = media_id.strip()
+            if not text or len(text.encode()) > 800 or "\0" in text:
+                raise HomeAssistantError("Nội dung TTS trống hoặc vượt giới hạn 800 byte.")
+            await self.send(text, "script/vbot_tts")
+            return
+        if media_type == "vbot_echo_list":
+            try:
+                tracks = json.loads(media_id)
+            except (TypeError, ValueError) as err:
+                raise HomeAssistantError("Danh sách nhạc không hợp lệ.") from err
+            await self.catalog.play_list(self.hass, tracks)
+            return
+        await self.catalog.play(self.hass, media_id)
+
     @property
     def media_image_remotely_accessible(self):
         return False
@@ -164,7 +187,8 @@ class EchoPlayer(EchoEntity, MediaPlayerEntity):
 
     _BASE_FEATURES = (
         Feature.PLAY | Feature.PAUSE | Feature.STOP | Feature.NEXT_TRACK |
-        Feature.PREVIOUS_TRACK | Feature.VOLUME_SET | Feature.VOLUME_STEP
+        Feature.PREVIOUS_TRACK | Feature.VOLUME_SET | Feature.VOLUME_STEP |
+        Feature.BROWSE_MEDIA | Feature.SEARCH_MEDIA | Feature.PLAY_MEDIA
     )
 
     _attr_supported_features = _BASE_FEATURES

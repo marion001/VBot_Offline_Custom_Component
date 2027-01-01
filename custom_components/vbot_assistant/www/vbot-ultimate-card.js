@@ -21,7 +21,7 @@
       super();this.attachShadow({mode:'open'});this._tab='media';this._registry=null;this._loading=false;
       this._busy=new Set();this._signature='';this._generation=0;
       this._catalog=null;this._requestSeq=0;this._clock=null;
-      this._playlistDrafts=new Map();this._ttsDrafts=new Map();this._composing=new Set();
+      this._echoLists=new Map();this._playlistDrafts=new Map();this._ttsDrafts=new Map();this._composing=new Set();
       this._roomDrafts=new Map();
       this._btOperations=new Map();
       this._foldOpen={playlist:false,tts:false,library:false,'status-network':true,'status-audio':false,'status-system':false};
@@ -92,7 +92,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.22.0';}
+    static get version(){return '1.23.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -232,7 +232,11 @@
           const wireless=e=>/_echo_(?:switch\/(?:bluetooth_audio|bluetooth_reconnect|bluetooth_speaker|airplay)|sensor\/(?:gamer|airplay|audio_source))_/.test(e.unique_id||'');
           return this._group('Điều khiển Echo',rows.filter(e=>!wireless(e)&&!this._echoRoom(e)&&['button','number','switch','select'].includes(domain(e.entity_id))))+this._group('Bluetooth · AirPlay 2',rows.filter(wireless));
         }
-        if(this._tab==='media')return rows.filter(e=>domain(e.entity_id)==='media_player').map(e=>this._media(e)).join('')+this._group('Tác vụ phát nhạc',rows.filter(e=>e.unique_id?.includes('_echo_script/')));
+        if(this._tab==='media'){
+          const player=rows.find(e=>domain(e.entity_id)==='media_player');
+          return (player?this._media(player):'')+this._quickControls()+
+            (player?this._echoPlaylist(player)+this._echoTts(player)+this._mediaLibrary(player):'');
+        }
       }
       if(this._tab==='multiroom')return this._multiroom();
       if(this._tab==='bluetooth')return this._bluetooth();
@@ -556,14 +560,18 @@
     }
     _quickControls(){
       const rows=this._rows(),find=(d,suffix)=>rows.find(e=>domain(e.entity_id)===d&&e.unique_id?.endsWith(suffix));
-      const mic=find('switch','_switch_mic_on_off_state_switch');
-      const wake=find('button','_wakeup')||find('switch','_switch_conversation_mode_flag_state_switch');
+      const echo=this._echo();
+      const mic=find('switch',echo?'_echo_switch/mic_on_off_':'_switch_mic_on_off_state_switch');
+      const wake=echo?find('button','_echo_script/button_control_WAKEUP'):find('button','_wakeup')||find('switch','_switch_conversation_mode_flag_state_switch');
       const light=this._device?.entities.find(e=>domain(e.entity_id)==='light'&&e.unique_id?.endsWith('_light_led'));
       const loop=find('switch','_switch_playlist_loop_state_switch');
-      const conversation=find('switch','_switch_conversation_mode_state_switch');
-      const controls=[[mic,'Mic',this._hass.states[mic?.entity_id]?.state==='on'?'mdi:microphone':'mdi:microphone-off','toggle'],
+      const conversation=find('switch',echo?'_echo_switch/conversation_mode_':'_switch_conversation_mode_state_switch');
+      const controls=[
+        [mic,'Mic',this._hass.states[mic?.entity_id]?.state==='on'?'mdi:microphone':'mdi:microphone-off','toggle'],
         [wake,'Wakeup','mdi:microphone-message',wake&&domain(wake.entity_id)==='button'?'press':'turn_on'],
         [light,'LED','mdi:led-strip-variant','more'],
+        [echo&&find('switch','_echo_switch/do_not_disturb_'),'Yên lặng','mdi:moon-waning-crescent','toggle'],
+        [echo&&find('button','_echo_script/state_sync_SYNC'),'Đồng bộ','mdi:sync','press'],
         [loop,'Lặp nhạc','mdi:repeat','toggle'],[conversation,'Hội thoại','mdi:chat-processing-outline','toggle']].filter(x=>x[0]);
       return `<div class="quick-controls">${controls.map(([row,label,icon,service])=>{
         if(service==='more'){const on=this._hass.states[row.entity_id]?.state==='on';return `<button class="quick ${on?'enabled':''}" data-more="${esc(row.entity_id)}" title="LED Effects Control" aria-label="LED Effects Control" aria-pressed="${on}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span></button>`;}
@@ -616,6 +624,18 @@
       const busy=this._composing.has('radio:'+this._selected);
       return this._panelStart('radio','Đài Radio Trực Tuyến','mdi:radio')+`<div class="playlist-picker"><select data-radio-choice aria-label="Chọn đài Radio để phát" ${this._disabled(select)||busy?'disabled':''}>${options.map(option=>`<option value="${esc(option)}" ${option===chosen?'selected':''}>${esc(option)}</option>`).join('')}</select><button data-play-radio class="action-primary" ${!play||this._disabled(play)||this._disabled(select)||busy||!options.includes(chosen)?'disabled':''}><ha-icon icon="mdi:play"></ha-icon> ${busy?'Đang mở…':'Phát Radio'}</button></div></div></details>`;
     }
+    _echoPlaylist(player){
+      const list=this._echoLists.get(player.entity_id)||[];
+      const rows=list.map((item,i)=>`<div class="result"><span>${i+1}</span><span class="result-name">${esc(item.title)}</span><button class="icon" data-echo-remove="${i}" aria-label="Bỏ bài"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('');
+      return this._panelStart('playlist','Playlist · '+list.length+'/50','mdi:playlist-play')+
+        (rows||'<p class="empty">Nhấn dấu + trong Khám phá âm nhạc để thêm bài vào danh sách tạm của loa.</p>')+
+        `<div class="tts-actions"><small class="hint">Danh sách tạm trong thẻ này</small><button class="action-primary" data-echo-list ${!list.length||this._disabled(player)?'disabled':''}>Phát danh sách</button></div></div></details>`;
+    }
+    _echoTts(player){
+      const disabled=this._disabled(player)?'disabled':'';
+      return this._panelStart('tts','Phát thông báo — TTS','mdi:bullhorn-outline')+
+        `<textarea data-tts-draft aria-label="Nội dung thông báo TTS" rows="3" maxlength="255" placeholder="Nhập nội dung muốn loa đọc…" ${disabled}>${esc(this._ttsDrafts.get(this._selected)||'')}</textarea><div class="tts-actions"><small class="hint">Cần khóa Google TTS trên Echo</small><button class="action-primary" data-echo-say ${disabled}><ha-icon icon="mdi:send"></ha-icon> Phát TTS</button></div></div></details>`;
+    }
     _ttsPanel(){
       const text=this._findEntity('text','_vbot_tts'),play=this._findEntity('button','_vbot_tts');
       if(!text||!play)return '';
@@ -656,15 +676,15 @@
       const c=this._catalog?.entity===player.entity_id?this._catalog:null;
       return this._panelStart('library','Khám phá âm nhạc','mdi:music-box-multiple-outline','library')+`<div class="library-toolbar"><button class="icon" data-library="root" title="Mở thư viện nhạc" aria-label="Mở thư viện nhạc"><ha-icon icon="mdi:folder-music-outline"></ha-icon> Thư viện nhạc</button></div>
         <div class="search-bar"><select data-search-source aria-label="Nguồn tìm kiếm"><option value="">Tất cả nguồn</option>${(c?.sources||[]).filter(x=>x.can_search).map((x,i)=>`<option value="${esc(x.media_content_id)}" ${x.media_content_id===c?.sourceId?'selected':''}>${esc(x.title)}</option>`).join('')}</select>
-        <div class="search-query"><input type="search" data-search-query aria-label="Tìm bài hát, ca sĩ hoặc podcast" maxlength="256" placeholder="Bài hát, ca sĩ, podcast…" value="${esc(c?.query||'')}"><button data-library="search" class="search-button" aria-label="Tìm kiếm nhạc" ${c?.busy||this._disabled(player)?'disabled':''}><ha-icon icon="mdi:magnify"></ha-icon></button></div></div>
+        <div class="search-query"><input type="search" data-search-query aria-label="Tìm bài hát, ca sĩ hoặc podcast" maxlength="${this._echo()?160:256}" placeholder="${this._echo()?'Tên bài hát hoặc ca sĩ…':'Bài hát, ca sĩ, podcast…'}" value="${esc(c?.query||'')}"><button data-library="search" class="search-button" aria-label="Tìm kiếm nhạc" ${c?.busy||this._disabled(player)?'disabled':''}><ha-icon icon="mdi:magnify"></ha-icon></button></div></div>
         <div class="source-shortcuts">${(c?.sources||[]).map((x,i)=>`<button data-source="${i}" ${c?.busy?'disabled':''}>${esc(x.title)}</button>`).join('')}</div>
         ${c?.busy?'<p role="status" class="empty">Đang tải nhạc…</p>':''}${c?.error?`<p role="alert" class="search-error">${esc(c.error)}</p>`:''}
         ${c?.history?.length?'<button data-library="back" class="back"><ha-icon icon="mdi:chevron-left"></ha-icon> Quay lại</button>':''}
         ${c?.title?`<h4 class="result-title">${esc(c.title)}</h4>`:''}
         <div class="results">${(c?.items||[]).map((item,i)=>{
           const image=this._image(item.thumbnail);
-          return `<div class="result"><div class="result-cover"><ha-icon icon="${item.can_expand?'mdi:folder-music':'mdi:music-note'}"></ha-icon>${image?`<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</div><div class="result-name">${esc(item.title)}</div>${item.can_expand?`<button class="icon" data-browse="${i}" aria-label="Mở ${esc(item.title)}" ${c?.busy?'disabled':''}><ha-icon icon="mdi:chevron-right"></ha-icon></button>`:''}${item.can_play?`<button class="icon" data-play-result="${i}" aria-label="Phát ${esc(item.title)}" ${this._disabled(player)?'disabled':''}><ha-icon icon="mdi:play-circle"></ha-icon></button>`:''}</div>`;
-        }).join('')}</div>${c&&!c.busy&&!c.items?.length&&!c.error?'<p class="empty">Chọn nguồn để duyệt nhạc hoặc nhập từ khóa và tìm kiếm.</p>':''}</div></details>`;
+          return `<div class="result"><div class="result-cover"><ha-icon icon="${item.can_expand?'mdi:folder-music':'mdi:music-note'}"></ha-icon>${image?`<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</div><div class="result-name">${esc(item.title)}${this._echo()&&item.can_play?`<button class="icon" data-echo-add="${i}" aria-label="Thêm vào Playlist" title="Thêm vào Playlist" ${(this._echoLists.get(player.entity_id)?.length||0)>=50?'disabled':''}><ha-icon icon="mdi:plus"></ha-icon></button>`:''}</div>${item.can_expand?`<button class="icon" data-browse="${i}" aria-label="Mở ${esc(item.title)}" ${c?.busy?'disabled':''}><ha-icon icon="mdi:chevron-right"></ha-icon></button>`:''}${item.can_play?`<button class="icon" data-play-result="${i}" aria-label="Phát ${esc(item.title)}" ${this._disabled(player)?'disabled':''}><ha-icon icon="mdi:play-circle"></ha-icon></button>`:''}</div>`;
+        }).join('')}</div>${c&&!c.busy&&!c.items?.length&&!c.error?`<p class="empty">${this._echo()?'Chọn Zing MP3, YouTube hoặc thư viện máy chủ rồi nhập tên bài hát.':'Chọn nguồn để duyệt nhạc hoặc nhập từ khóa và tìm kiếm.'}</p>`:''}</div></details>`;
     }
     async _mediaRequest(request){
       let timeout;
@@ -728,6 +748,26 @@
       if(b.hasAttribute('data-play-playlist'))this._compose('playlist');
       if(b.hasAttribute('data-play-radio'))this._compose('radio');
       if(b.hasAttribute('data-send-tts'))this._compose('tts');
+      if(this._echo()&&b.matches('[data-echo-say],[data-echo-list],[data-echo-add],[data-echo-remove]')){
+        const player=this._rows().find(e=>domain(e.entity_id)==='media_player');
+        if(!player)return;
+        const id=player.entity_id,list=this._echoLists.get(id)||[];
+        if(b.hasAttribute('data-echo-say')){
+          const value=this.shadowRoot.querySelector('[data-tts-draft]')?.value.trim();
+          if(!value){this._error='Nhập nội dung cần đọc.';this._queue();return}
+          return this._service(id,'play_media',{media_content_type:'vbot_echo_tts',media_content_id:value});
+        }
+        if(b.hasAttribute('data-echo-list')){
+          if(list.length)return this._service(id,'play_media',{media_content_type:'vbot_echo_list',media_content_id:JSON.stringify(list.map(x=>x.media_content_id))});
+          return;
+        }
+        if(b.hasAttribute('data-echo-add')){
+          const item=this._catalog?.items[Number(b.dataset.echoAdd)];
+          if(!item?.can_play||this._catalog.entity!==id||list.length>=50)return;
+          list.push(item);
+        }else list.splice(Number(b.dataset.echoRemove),1);
+        this._echoLists.set(id,list);this._signature='';this._queue();return;
+      }
       if(b.dataset.volumeMute){
         const id=b.dataset.volumeMute;
         this._service(id,'volume_mute',{is_volume_muted:!this._hass.states[id]?.attributes.is_volume_muted});
@@ -746,7 +786,13 @@
       if(b.hasAttribute('data-source')||b.hasAttribute('data-browse')){
         const c=this._catalog;
         const item=b.hasAttribute('data-source')?c?.sources[Number(b.dataset.source)]:c?.items[Number(b.dataset.browse)];
-        if(item?.can_expand&&!c.busy)this._browse(this._rows().find(e=>e.entity_id===c.entity),item);
+        if(this._echo()&&item?.can_search&&!c.busy){
+          c.sourceId=item.media_content_id;
+          const select=this.shadowRoot.querySelector('[data-search-source]');
+          if(select)select.value=c.sourceId;
+          const input=this.shadowRoot.querySelector('[data-search-query]');
+          if(input?.value.trim())this._search();else input?.focus();
+        }else if(item?.can_expand&&!c.busy)this._browse(this._rows().find(e=>e.entity_id===c.entity),item);
       }
       if(b.hasAttribute('data-play-result')){
         const c=this._catalog,item=c?.items[Number(b.dataset.playResult)];

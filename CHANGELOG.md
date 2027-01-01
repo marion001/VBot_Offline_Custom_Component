@@ -1,3 +1,8 @@
+## 1.23.0 ? 01/01/2027
+
+- Th?m t?m ki?m v? ph?t nh?c tr?n Echo t? YouTube, Zing MP3 v? th? vi?n VBot Server.
+- C?p nh?t VBot Ultimate Card cho Echo v? h? tr? g?i th?ng b?o TTS qua tr?nh ph?t.
+
 ## 1.22.0 · 01/01/2027
 
 - Echo có 47 thực thể MQTT, giữ nguyên ID của 40 thực thể cũ. Thẻ VBot Ultimate Card nhóm riêng các điều khiển Bluetooth và AirPlay 2.
