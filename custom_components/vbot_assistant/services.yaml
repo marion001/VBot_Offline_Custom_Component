@@ -102,4 +102,4 @@ alert:
       default: alert
       selector:
         select:
-          options: [alert, listen, think, off]
+          options: [alert, listen, think, "off"]

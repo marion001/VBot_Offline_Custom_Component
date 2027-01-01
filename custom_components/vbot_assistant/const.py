@@ -45,7 +45,7 @@ ESP32_PLATFORMS = ["switch", "number", "sensor", "binary_sensor", "button", "tex
 def platforms_for_device(data: dict) -> list[str]:
     """Return only platforms implemented by the configured device profile."""
     if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ECHO:
-        return ["switch", "number", "sensor", "button", "media_player"]
+        return ["switch", "number", "sensor", "button", "media_player", "binary_sensor", "select"]
     if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ANDROID:
         return ANDROID_PLATFORMS
     if data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_ESP32:

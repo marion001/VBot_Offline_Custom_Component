@@ -60,6 +60,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up supported VBot binary sensors."""
     runtime = entry.runtime_data
+    from .const import DEVICE_TYPE_ECHO
+    if runtime.device_type == DEVICE_TYPE_ECHO:
+        from .echo_entities import echo_entities
+        async_add_entities(echo_entities(runtime.device_id, "binary_sensor"))
+        return
     descriptions = list(DESCRIPTIONS[:2])
     if runtime.device_type in (DEVICE_TYPE_HOST, DEVICE_TYPE_ANDROID, DEVICE_TYPE_ESP32):
         descriptions.append(DESCRIPTIONS[2])

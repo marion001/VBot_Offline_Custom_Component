@@ -92,7 +92,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.20.1';}
+    static get version(){return '1.21.1';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -107,6 +107,12 @@
     _queue(){
       if(!this.isConnected||this._frame)return;
       this._frame=requestAnimationFrame(()=>{this._frame=null;this._render();});
+    }
+    _echo(){
+      return !!this._device?.entities.some(e=>e.unique_id?.endsWith('_echo_media_player_'));
+    }
+    _echoRoom(e){
+      return /_echo_(?:switch\/multiroom|number\/rx_(?:gain|delay)|sensor\/(?:multiroom|room_title)|binary_sensor\/room_(?:playing|connected))_$/.test(e.unique_id||'');
     }
     _rows(){
       if(!this._device)return [];
@@ -170,6 +176,7 @@
       if(!this._selected&&devices.length)this._selected=devices[0].id;
       this._device=devices.find(d=>d.id===this._selected);
       const rows=this._rows();
+      if(this._echo()&&['eq','bluetooth'].includes(this._tab))this._tab='media';
       const signature=JSON.stringify([this._selected,this._tab,this._error,this._registryError,[...this._busy],[...this._composing],this._foldOpen,this._playlistDrafts.get(this._selected),this._ttsDrafts.get(this._selected),
         this._catalog,this._roomDrafts.get(this._selected),this._btOperations.get(this._selected),devices.map(d=>d.entities.filter(e=>domain(e.entity_id)==='media_player'||e.unique_id?.endsWith('_number_volume_state_number')).map(e=>this._hass.states[e.entity_id])),
         devices.map(d=>[d.id,d.name]),rows.map(e=>[e.entity_id,e.unique_id,this._hass.states[e.entity_id]])]);
@@ -177,7 +184,7 @@
       const oldMain=this.shadowRoot.querySelector('main');
       const sameView=this._renderedDevice===this._selected&&oldMain?.dataset.tabContent===this._tab;
       if(oldMain?.classList.contains('entity-scroll'))this._scrollPositions.set(this._renderedDevice+':'+oldMain.dataset.tabContent,oldMain.scrollTop);
-      const tabs=[['media','mdi:music','Media'],['eq','mdi:equalizer','Equalizer'],['multiroom','mdi:speaker-multiple','Multiroom'],['bluetooth','mdi:bluetooth','Bluetooth'],['control','mdi:tune','Điều Khiển'],['status','mdi:information-outline','Trạng Thái']];
+      const tabs=[['media','mdi:music','Media'],['eq','mdi:equalizer','Equalizer'],['multiroom','mdi:speaker-multiple','Multiroom'],['bluetooth','mdi:bluetooth','Bluetooth'],['control','mdi:tune','Điều Khiển'],['status','mdi:information-outline','Trạng Thái']].filter(([tab])=>!this._echo()||!['eq','bluetooth'].includes(tab));
       this._patchDOM(`<style>${STYLE}</style><ha-card>
         <header><div class="brand"><ha-icon icon="mdi:speaker-wireless"></ha-icon><div><h2>${esc(this._config.title)}</h2><small>${esc(this._device?.name||'Chọn loa VBot')}</small></div></div>
         <button data-action="refresh" class="icon" title="Khám phá lại thiết bị" aria-label="Khám phá lại thiết bị"><ha-icon icon="mdi:refresh"></ha-icon></button></header>
@@ -219,6 +226,11 @@
       if(height>0){height=Math.ceil(height);this._mediaHeights.set(this._selected,height);if(this.style.getPropertyValue('--vbot-tab-height')!==height+'px')this.style.setProperty('--vbot-tab-height',height+'px');}
     }
     _content(rows){
+      if(this._echo()){
+        if(this._tab==='multiroom')return this._group('Multiroom',rows.filter(e=>this._echoRoom(e)));
+        if(this._tab==='control')return this._group('Điều khiển Echo',rows.filter(e=>!this._echoRoom(e)&&['button','number','switch','select'].includes(domain(e.entity_id))));
+        if(this._tab==='media')return rows.filter(e=>domain(e.entity_id)==='media_player').map(e=>this._media(e)).join('')+this._group('Tác vụ phát nhạc',rows.filter(e=>e.unique_id?.includes('_echo_script/')));
+      }
       if(this._tab==='multiroom')return this._multiroom();
       if(this._tab==='bluetooth')return this._bluetooth();
       if(this._tab==='eq')return this._equalizer();
@@ -502,6 +514,14 @@
       const a=player.attributes;
       const multiroom=offline(player)?null:typeof a.multiroom_connected==='boolean'?a.multiroom_connected:Array.isArray(a.group_members)?a.group_members.length>1:null;
       const chip=(kind,connected,text,icon,tab='')=>`<${tab?'button type="button"':'div'} class="connection ${connected===true?'connected':connected===false?'disconnected':'unknown'}" data-connection="${kind}" ${tab?`data-tab="${tab}" aria-label="Xem các thiết bị Bluetooth đang kết nối"`:'role="status"'}><ha-icon icon="${icon}"></ha-icon><div><strong>${kind==='bluetooth'?'Bluetooth':'Multiroom'}</strong><span>${esc(text)}</span></div></${tab?'button':'div'}>`;
+      if(this._echo()){
+        const item=key=>this._hass.states[this._rows().find(e=>e.unique_id?.endsWith('_echo_binary_sensor/'+key+'_'))?.entity_id]?.state;
+        const badge=(key,title,active,idle,icon,tab)=>{
+          const state=item(key),on=state==='on';
+          return '<button type="button" class="connection '+(on?'connected':'disconnected')+'" data-tab="'+tab+'"><ha-icon icon="'+icon+'"></ha-icon><div><strong>'+title+'</strong><small>'+(on?active:state==='off'?idle:'Chưa có dữ liệu')+'</small></div></button>';
+        };
+        return '<div class="connection-status">'+badge('websocket','VBot Server','Đã kết nối','Chưa kết nối','mdi:lan','status')+badge('room_connected','Multiroom',item('room_playing')==='on'?'Đang phát':'Đã kết nối','Chưa kết nối','mdi:speaker-multiple','multiroom')+'</div>';
+      }
       const bluetoothText=count>2?`${count} thiết bị đang kết nối`:bluetooth===true?(name?'Đã kết nối · '+name:'Đã kết nối · Chưa có tên thiết bị'):bluetooth===false?'Chưa kết nối':'Chưa có trạng thái';
       return `<div class="connection-status">${chip('bluetooth',bluetooth,bluetoothText,'mdi:bluetooth','bluetooth')}${chip('multiroom',multiroom,multiroom===true?'Đã kết nối':multiroom===false?'Chưa kết nối':'Chưa có trạng thái','mdi:speaker-multiple')}</div>`;
     }

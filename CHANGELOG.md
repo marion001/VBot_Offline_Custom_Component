@@ -1,3 +1,13 @@
+## 1.21.1 · 01/01/2027
+
+- Echo Dot và Echo 2 có 40 thực thể. Thẻ điều khiển giữ tiêu đề người dùng và chỉ hiện các chức năng Echo hỗ trợ.
+- Sửa lỗi HTTP 500 khi đọc trạng thái trình phát và lỗi kiểu dữ liệu của tùy chọn `off` trong dịch vụ cảnh báo.
+- Để thử đầy đủ các thực thể MQTT, dùng VBot Echo Build 7. Sau khi cập nhật custom, khởi động lại Home Assistant và tải lại giao diện.
+
+## 1.21.0
+
+Mở rộng MQTT cho Echo với điều khiển phát nhạc, âm báo, nhận Multiroom, bù trễ, ngôn ngữ STT và chẩn đoán. Giữ ID cũ. Cập nhật phần mềm Echo tương ứng để nhận dữ liệu mới.
+
 ## 1.20.1
 
 Khi Echo quảng bá phiên bản giao thức 1 hoặc -1 qua mDNS, VBot Assistant đọc phiên bản chương trình từ API của loa và đối chiếu tên Client MQTT. Nếu không xác minh được, thông báo hiển thị N/A.
