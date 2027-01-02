@@ -1,3 +1,12 @@
+## 1.27.0 · 02/01/2027
+
+- Thẻ Multiroom trên Echo Build 29 hiển thị danh sách loa, nhóm đã chọn và tình trạng kết nối qua MQTT. Giữ nguyên ID cảm biến Multiroom.
+
+## 1.26.0 · 01/01/2027
+
+- Thêm tab Bluetooth cho Echo trên VBot Ultimate Card. Chọn nguồn đầu vào, tự kết nối lại điện thoại và chuyển đầu ra giữa Echo và loa Bluetooth đã kết nối.
+- Hiển thị trạng thái kết nối loa ngoài từ MQTT trên Echo Build 21. Ghép đôi thiết bị trong WebUI Echo.
+
 ## 1.25.0 · 01/01/2027
 
 - Thẻ VBot Ultimate Card đồng bộ playlist với Echo Build 18. Người dùng có thể tạo, đổi tên, sắp xếp bài và phát danh sách từ Home Assistant.

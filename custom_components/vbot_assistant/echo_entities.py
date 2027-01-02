@@ -113,10 +113,31 @@ class EchoChoice(EchoEntity, SelectEntity):
 
 class EchoFlag(EchoEntity, BinarySensorEntity):
     def update_value(self, value):
-        self._attr_is_on = value == "ON"
+        self._attr_is_on = (value == "ON") if value in ("ON", "OFF") else None
 
 
 class EchoSensor(EchoEntity, SensorEntity):
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        if self._path.endswith("/sensor/multiroom"):
+            self.async_on_remove(await mqtt.async_subscribe(
+                self.hass, self._path + "/attributes", self._room_attributes
+            ))
+
+    @callback
+    def _room_attributes(self, msg):
+        try:
+            data = json.loads(msg.payload)
+        except (ValueError, TypeError):
+            return
+        if not isinstance(data, dict):
+            return
+        self._attr_extra_state_attributes = {
+            key: data[key] for key in ("speakers", "targets", "ready", "sending",
+                                        "tx_status", "direct", "receiving") if key in data
+        }
+        self.async_write_ha_state()
+
     def __init__(self, device, key, name, unit=None):
         super().__init__(device, key, name)
         self._attr_native_unit_of_measurement = unit
@@ -220,6 +241,7 @@ class EchoPlayer(EchoEntity, MediaPlayerEntity):
             self._attr_supported_features |= Feature.SEEK
         self._attr_media_title = media.get("title") or None
         self._attr_media_artist = media.get("artist") or None
+        self._attr_media_album_name = media.get("album") or None
         self._attr_media_image_url = None
         if self._attr_state in (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED):
             self._attr_media_image_url = (
@@ -295,6 +317,7 @@ def echo_entities(device, platform):
         (EchoSetting, "number/rx_delay", "Bù trễ Multiroom", -150, 150, "ms"),
     ]
     specs["select"] = [
+        (EchoChoice, "select/audio_input", "Nguồn phát đầu vào", ["auto", "local", "bluetooth", "multiroom", "airplay"]),
         (EchoChoice, "select/wake_sound", "Âm báo đánh thức", ["off", "on", "auto"]),
         (EchoChoice, "select/stt_language", "Ngôn ngữ Google STT", [
             "vi-VN", "en-US", "en-GB", "ja-JP", "ko-KR", "cmn-Hans-CN", "th-TH",
@@ -302,6 +325,7 @@ def echo_entities(device, platform):
     ]
     specs["binary_sensor"] = [
         (EchoFlag, "binary_sensor/" + key, title) for key, title in [
+            ("bluetooth_speaker_connected", "Kết nối loa Bluetooth ngoài"),
             ("websocket", "Kết nối VBot Server"), ("listening", "Đang thu âm"),
             ("room_connected", "Đã kết nối phòng"), ("room_playing", "Đang phát Multiroom"),
             ("stt_ready", "Đã có khóa Google STT"), ("tts_ready", "Đã có khóa Google TTS"),
