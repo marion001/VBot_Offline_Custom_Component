@@ -2,7 +2,7 @@
 
 Custom component kết nối một hoặc nhiều loa VBot với Home Assistant qua MQTT và API.
 
-Phiên bản hiện tại: `1.28.0`.
+Phiên bản hiện tại: `1.31.0`.
 
 Chọn loa Echo trên VBot Ultimate Card để tìm nhạc từ YouTube, Zing MP3 hoặc thư viện VBot Server. Khi cập nhật, chép cả thư mục custom_components/vbot_assistant gồm echo_catalog.py và echo_playlists.py, khởi động lại Home Assistant và tải lại trang.
 

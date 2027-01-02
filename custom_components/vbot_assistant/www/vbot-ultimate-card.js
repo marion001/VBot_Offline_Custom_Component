@@ -96,7 +96,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.28.0';}
+    static get version(){return '1.31.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -135,7 +135,9 @@
       if(persist&&id){try{localStorage.setItem(this._storageKey(),id);}catch(_){}}
     }
     _findEntity(type,suffix){return this._rows().find(e=>domain(e.entity_id)===type&&e.unique_id?.endsWith(suffix));}
-    _eq(key){return this._rows().find(e=>e.unique_id?.endsWith('_equalizer_'+key));}
+    _eq(key){
+      if(this._echo())return this._findEntity(key==='preset'?'select':'number','_echo_'+(key==='preset'?'select':'number')+'/eq_'+key+'_');
+      return this._rows().find(e=>e.unique_id?.endsWith('_equalizer_'+key));}
     _name(row){return this._hass.formatEntityName?.(this._hass.states[row.entity_id])||this._hass.states[row.entity_id]?.attributes.friendly_name||row.entity_id;}
     _format(state){return this._hass.formatEntityState?.(state)||state.state;}
     _disabled(row){return offline(this._hass.states[row.entity_id])||this._busy.has(row.entity_id);}
@@ -180,7 +182,7 @@
       if(!this._selected&&devices.length)this._selected=devices[0].id;
       this._device=devices.find(d=>d.id===this._selected);
       const rows=this._rows();
-      if(this._echo()&&this._tab==='eq')this._tab='media';
+      if(this._echo()&&!this._eq('bass_db')&&this._tab==='eq')this._tab='media';
       const signature=JSON.stringify([this._selected,this._tab,this._error,this._registryError,[...this._busy],[...this._composing],this._foldOpen,this._playlistDrafts.get(this._selected),this._ttsDrafts.get(this._selected),
         this._catalog,this._roomDrafts.get(this._selected),this._btOperations.get(this._selected),devices.map(d=>d.entities.filter(e=>domain(e.entity_id)==='media_player'||e.unique_id?.endsWith('_number_volume_state_number')).map(e=>this._hass.states[e.entity_id])),
         devices.map(d=>[d.id,d.name]),rows.map(e=>[e.entity_id,e.unique_id,this._hass.states[e.entity_id]])]);
@@ -188,7 +190,7 @@
       const oldMain=this.shadowRoot.querySelector('main');
       const sameView=this._renderedDevice===this._selected&&oldMain?.dataset.tabContent===this._tab;
       if(oldMain?.classList.contains('entity-scroll'))this._scrollPositions.set(this._renderedDevice+':'+oldMain.dataset.tabContent,oldMain.scrollTop);
-      const tabs=[['media','mdi:music','Media'],['eq','mdi:equalizer','Equalizer'],['multiroom','mdi:speaker-multiple','Multiroom'],['bluetooth','mdi:bluetooth','Bluetooth'],['control','mdi:tune','Điều Khiển'],['status','mdi:information-outline','Trạng Thái']].filter(([tab])=>!this._echo()||tab!=='eq');
+      const tabs=[['media','mdi:music','Media'],['eq','mdi:equalizer','Equalizer'],['multiroom','mdi:speaker-multiple','Multiroom'],['bluetooth','mdi:bluetooth','Bluetooth'],['control','mdi:tune','Điều Khiển'],['status','mdi:information-outline','Trạng Thái']].filter(([tab])=>!this._echo()||tab!=='eq'||!!this._eq('bass_db'));
       this._patchDOM(`<style>${STYLE}</style><ha-card>
         <header><div class="brand"><ha-icon icon="mdi:speaker-wireless"></ha-icon><div><h2>${esc(this._config.title)}</h2><small>${esc(this._device?.name||'Chọn loa VBot')}</small></div></div>
         <button data-action="refresh" class="icon" title="Khám phá lại thiết bị" aria-label="Khám phá lại thiết bị"><ha-icon icon="mdi:refresh"></ha-icon></button></header>
@@ -250,7 +252,7 @@
         }
         if(this._tab==='control'){
           const wireless=e=>/_echo_(?:switch\/(?:bluetooth_audio|bluetooth_reconnect|bluetooth_speaker|airplay)|sensor\/(?:gamer|airplay|audio_source))_/.test(e.unique_id||'');
-          return this._group('Điều khiển Echo',rows.filter(e=>!wireless(e)&&!this._echoRoom(e)&&['button','number','switch','select'].includes(domain(e.entity_id))))+this._group('Bluetooth · AirPlay 2',rows.filter(wireless));
+          return this._group('Điều khiển Echo',rows.filter(e=>!wireless(e)&&!this._echoRoom(e)&&!/_echo_(number|switch|select)\/eq_/.test(e.unique_id||'')&&['button','number','switch','select'].includes(domain(e.entity_id))))+this._group('Bluetooth · AirPlay 2',rows.filter(wireless));
         }
         if(this._tab==='media'){
           const player=rows.find(e=>domain(e.entity_id)==='media_player');
@@ -451,8 +453,9 @@
     _eqField(e){return /_equalizer_(preset|bass_db|low_mid_db|mid_db|high_mid_db|treble_db|air_db|preamp_db|wet_percent|bass_boost|loudness)$/.test(e.unique_id||'')||/_switch_eq_active_state_switch$/.test(e.unique_id||'');}
     _group(title,rows){return `<section><h3>${esc(title)}</h3><div class="controls">${rows.length?rows.map(e=>this._control(e)).join(''):'<p class="empty">Loa này chưa cung cấp entity cho mục này.</p>'}</div></section>`;}
     _equalizer(){
-      const preset=this._eq('preset');const active=preset?this._hass.states[preset.entity_id]?.attributes.eq_active:null;
-      const eqSwitch=this._findEntity('switch','_switch_eq_active_state_switch');
+      const preset=this._eq('preset');let active=preset?this._hass.states[preset.entity_id]?.attributes.eq_active:null;
+      const eqSwitch=this._findEntity('switch',this._echo()?'_echo_switch/eq_active_':'_switch_eq_active_state_switch');
+      if(this._echo()&&eqSwitch){const sw=this._hass.states[eqSwitch.entity_id]?.state;active=sw==='on'?true:sw==='off'?false:null}
       const bandRows=EQ.map(([key])=>this._eq(key));
       return `<section><div class="section-title"><h3>Chế độ âm thanh - EQ</h3><span class="badge">${active===true?'EQ đang bật':active===false?'EQ đang tắt':'Chưa có trạng thái EQ'}</span></div>
         ${eqSwitch?this._control(eqSwitch,'Bật / Tắt DSP Equalizer'):''}

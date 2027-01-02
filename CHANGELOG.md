@@ -1,3 +1,15 @@
+## 1.31.0 · 02/01/2027
+
+- Echo Build 33 thêm Bass Boost, Loudness và cường độ hiệu ứng 0–100% trên thẻ EQ và MQTT.
+
+## 1.30.0 · 02/01/2027
+
+- Chọn chế độ EQ tự đặt tên từ Echo Build 32 qua MQTT. Chọn Mặc định để tắt EQ và giữ mức đã chỉnh.
+
+## 1.29.0 · 02/01/2027
+
+- Echo Build 31 hỗ trợ EQ sáu dải từ 100 Hz đến 10 kHz, preamp, preset và công tắc qua MQTT. AirPlay 2 chạy riêng.
+
 ## 1.28.0 · 02/01/2027
 
 - Chọn đầu ra Echo hoặc Bluetooth trên thẻ điều khiển Echo Build 30. Giữ nguyên lựa chọn đầu vào, AirPlay và Multiroom.

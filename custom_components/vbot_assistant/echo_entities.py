@@ -111,6 +111,61 @@ class EchoChoice(EchoEntity, SelectEntity):
             await self.send(option)
 
 
+class EchoEQPreset(EchoChoice):
+    """Use the existing bypass switch so Build 31 keeps its last curve."""
+
+    _enabled = None
+    _curve = None
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(await mqtt.async_subscribe(
+            self.hass, f"{self._device}/switch/eq_active/state", self.receive_enabled
+        ))
+
+        self.async_on_remove(await mqtt.async_subscribe(
+            self.hass, self._path + "/options", self.receive_presets
+        ))
+
+    @callback
+    def receive_presets(self, msg):
+        try:
+            names = json.loads(msg.payload)
+        except (TypeError, ValueError):
+            return
+        if not isinstance(names, list) or len(names) > 15 or not all(
+            isinstance(n, str) and n.startswith("★ ") and 2 < len(n) <= 42 for n in names
+        ):
+            return
+        self._attr_options = [n for n in self._attr_options if not n.startswith("★ ")] + names
+        self._show_curve()
+        self.async_write_ha_state()
+
+    def _show_curve(self):
+        current = self._curve if self._curve in self._attr_options else "custom"
+        self._attr_current_option = "Mặc định" if self._enabled is False else current
+
+    @callback
+    def receive_enabled(self, msg):
+        if msg.payload in ("ON", "OFF"):
+            self._enabled = msg.payload == "ON"
+            self._show_curve()
+            self.async_write_ha_state()
+
+    def update_value(self, value):
+        if (value in self._attr_options or value.startswith("★ ")) and value != "Mặc định":
+            self._curve = value
+            self._show_curve()
+
+    async def async_select_option(self, option):
+        if option == "Mặc định":
+            await self.send("OFF", "switch/eq_active")
+        elif option in self._attr_options:
+            await self.send(option)
+            if self._enabled is not True:
+                await self.send("ON", "switch/eq_active")
+
+
 class EchoFlag(EchoEntity, BinarySensorEntity):
     def update_value(self, value):
         self._attr_is_on = (value == "ON") if value in ("ON", "OFF") else None
@@ -312,11 +367,24 @@ def echo_entities(device, platform):
         (EchoSwitch, "switch/multi_press", "Nhấn nhiều lần"),
         (EchoSwitch, "switch/multiroom", "Nhận âm thanh Multiroom"),
     ]
+    specs["switch"].append((EchoSwitch, "switch/eq_active", "VBot Equalizer"))
     specs["number"] += [
+        (EchoSetting, "number/eq_" + key, "EQ " + label, -12, 12, "dB")
+        for key, label in [
+            ("bass_db", "100 Hz"), ("low_mid_db", "250 Hz"), ("mid_db", "630 Hz"),
+            ("high_mid_db", "1,6 kHz"), ("treble_db", "4 kHz"), ("air_db", "10 kHz"),
+        ]
+    ]
+    specs["number"] += [
+        (EchoSetting, "number/eq_bass_boost", "EQ Bass Boost", 0, 100, "%"),
+        (EchoSetting, "number/eq_loudness", "EQ Loudness", 0, 100, "%"),
+        (EchoSetting, "number/eq_wet_percent", "Cường độ hiệu ứng EQ", 0, 100, "%"),
+        (EchoSetting, "number/eq_preamp_db", "EQ Preamp", -12, 0, "dB"),
         (EchoSetting, "number/rx_gain", "Bù âm lượng Multiroom", 0, 6, "dB"),
         (EchoSetting, "number/rx_delay", "Bù trễ Multiroom", -150, 150, "ms"),
     ]
     specs["select"] = [
+        (EchoEQPreset, "select/eq_preset", "EQ Preset", ["Mặc định", "flat", "bass", "voice", "rock", "pop", "jazz", "classical", "custom"]),
         (EchoChoice, "select/audio_output", "Nguồn phát đầu ra", ["echo", "bluetooth"]),
         (EchoChoice, "select/audio_input", "Nguồn phát đầu vào", ["auto", "local", "bluetooth", "multiroom", "airplay"]),
         (EchoChoice, "select/wake_sound", "Âm báo đánh thức", ["off", "on", "auto"]),
