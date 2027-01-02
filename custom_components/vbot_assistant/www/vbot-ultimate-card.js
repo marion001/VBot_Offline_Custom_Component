@@ -96,7 +96,7 @@
     getCardSize(){return 9;}
     getGridOptions(){return {columns:12,rows:'auto',min_columns:6};}
     static getStubConfig(){return {type:'custom:vbot-ultimate-card',title:'VBot Ultimate'};}
-    static get version(){return '1.27.0';}
+    static get version(){return '1.28.0';}
     static getConfigElement(){return document.createElement('vbot-ultimate-card-editor');}
     async _loadRegistry(){
       if(this._loading||!this._hass)return;
@@ -235,7 +235,7 @@
           const group=(title,keys)=>this._group(title,keys.map(k=>rows.find(e=>e.unique_id?.endsWith('_echo_'+k+'_'))).filter(Boolean));
           const ip=this._hass.states[rows.find(e=>e.unique_id?.endsWith('_echo_sensor/ip_'))?.entity_id]?.state;
           const link=/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip)?'<a href="http://'+ip+':8081/" target="_blank" rel="noopener noreferrer">Mở WebUI Echo ↗</a>':'';
-          return group('Nhận nhạc từ điện thoại',['select/audio_input','sensor/audio_source','switch/bluetooth_reconnect'])+
+          return group('Nhận nhạc từ điện thoại',['select/audio_input','select/audio_output','sensor/audio_source','switch/bluetooth_reconnect'])+
             group('Kết nối ra loa Bluetooth ngoài',['binary_sensor/bluetooth_speaker_connected','switch/bluetooth_speaker'])+
             '<section>Để ghép đôi hoặc chọn loa ngoài, mở mục Bluetooth trong tab Nhạc trên WebUI Echo. Bật Phát qua loa Bluetooth để chuyển đầu ra, tắt để phát trên Echo. '+link+'</section>'+
             group('Bluetooth của Gamer92000',['switch/bluetooth_audio']);

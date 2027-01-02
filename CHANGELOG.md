@@ -1,3 +1,7 @@
+## 1.28.0 · 02/01/2027
+
+- Chọn đầu ra Echo hoặc Bluetooth trên thẻ điều khiển Echo Build 30. Giữ nguyên lựa chọn đầu vào, AirPlay và Multiroom.
+
 ## 1.27.0 · 02/01/2027
 
 - Thẻ Multiroom trên Echo Build 29 hiển thị danh sách loa, nhóm đã chọn và tình trạng kết nối qua MQTT. Giữ nguyên ID cảm biến Multiroom.

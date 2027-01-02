@@ -317,6 +317,7 @@ def echo_entities(device, platform):
         (EchoSetting, "number/rx_delay", "Bù trễ Multiroom", -150, 150, "ms"),
     ]
     specs["select"] = [
+        (EchoChoice, "select/audio_output", "Nguồn phát đầu ra", ["echo", "bluetooth"]),
         (EchoChoice, "select/audio_input", "Nguồn phát đầu vào", ["auto", "local", "bluetooth", "multiroom", "airplay"]),
         (EchoChoice, "select/wake_sound", "Âm báo đánh thức", ["off", "on", "auto"]),
         (EchoChoice, "select/stt_language", "Ngôn ngữ Google STT", [
